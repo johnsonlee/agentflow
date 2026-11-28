@@ -1,3 +1,4 @@
+import { isAgentItemDetailId } from "../automation/item-condition";
 import type {AgentState} from '../automation/agent';
 import {MAX_STACK} from '../catalog/items';
 import {stackLimit} from './stack';
@@ -7,8 +8,8 @@ import {sanitizeStack} from '../persistence/savecheck';
 import {labCanonical} from './lab-inventory-snapshot';
 
 /** Internal scalar queries only: no caller projection receives editable cargo metadata. */
-export function readOwnedAgentSlotNumber(agent:AgentState,slot:number,kind:'count'|'space',lifecycleValid:()=>boolean):number|undefined{
- if(!Number.isInteger(slot)||slot<0||slot>=27||(kind!=='count'&&kind!=='space'))return undefined;
+export function readOwnedAgentSlotNumber(agent:AgentState,slot:number,kind:'count'|'space'|'detail',lifecycleValid:()=>boolean):number|undefined{
+ if(!Number.isInteger(slot)||slot<0||slot>=27||(kind!=='count'&&kind!=='space'&&kind!=='detail'))return undefined;
  try{
   const slots=readOriginalInventorySlots(agent);if(!slots)return undefined;
   const snapshot=()=>{
@@ -22,10 +23,11 @@ export function readOwnedAgentSlotNumber(agent:AgentState,slot:number,kind:'coun
    return fingerprint;
   },before=snapshot();if(before===undefined)return undefined;
   const stack=Object.getOwnPropertyDescriptor(slots,String(slot))!.value;
-  const value=kind==='count'?(stack===null?0:stack.count):(stack===null?MAX_STACK:stackLimit(stack)-stack.count);
+  if(kind==='detail'&&stack!==null&&(stack.id===0||!isAgentItemDetailId(stack.id)))return undefined;
+  const value=kind==='detail'?(stack===null?0:stack.id):kind==='count'?(stack===null?0:stack.count):(stack===null?MAX_STACK:stackLimit(stack)-stack.count);
   if(kind==='space'&&(!Number.isSafeInteger(value)||value<0))return undefined;
   const current=lifecycleValid();
-  if((kind==='space'?current!==true:!current)||readOriginalInventorySlots(agent)!==slots||snapshot()!==before)return undefined;
+  if((kind==='space'||kind==='detail'?current!==true:!current)||readOriginalInventorySlots(agent)!==slots||snapshot()!==before)return undefined;
   return value;
  }catch{return undefined;}
 }

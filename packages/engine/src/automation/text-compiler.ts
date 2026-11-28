@@ -1,3 +1,4 @@
+import { isAgentItemDetailId } from "./item-condition";
 import { AGENT_TEXT_LIMITS, AgentTextError, lexAgentText, textFail, type AgentTextLanguage, type TextDiagnostic, type TextToken } from "./text-lexer";
 import { readProgramCondition } from "./block-condition";
 import { validateProgram, type CodeBlock, type CodeProgram } from "./codebuilder";
@@ -126,10 +127,10 @@ class TextParser {
     if (this.language === "javascript" && (this.is("}") || this.location().kind === "eof")) return;
     textFail(this.location(), this.language === "python" ? "Expected end of Python line" : "Expected semicolon or line ending");
   }
-  private condition(): { dir: AgentDirection; name?: string } | {type:"if-item-count"|"if-item-space";slot:number;equals:number} {
+  private condition(): { dir: AgentDirection; name?: string } | {type:"if-item-count"|"if-item-space"|"if-item-detail";slot:number;equals:number} {
     this.take("agent"); this.take("."); const method = this.take(undefined, "id"); this.take("(");
-    if(method.value===(this.language==="javascript"?"getItemCount":"get_item_count")||method.value===(this.language==="javascript"?"getItemSpace":"get_item_space")){
-      const slot=this.integer(1,27);this.take(")");this.take(this.language==="javascript"?"===":"==");const equals=this.integer(0,Number.MAX_SAFE_INTEGER);return{type:method.value==="getItemSpace"||method.value==="get_item_space"?"if-item-space":"if-item-count",slot:slot-1,equals};
+    if(method.value===(this.language==="javascript"?"getItemCount":"get_item_count")||method.value===(this.language==="javascript"?"getItemSpace":"get_item_space")||method.value===(this.language==="javascript"?"getItemDetail":"get_item_detail")){
+      const slot=this.integer(1,27);this.take(")");this.take(this.language==="javascript"?"===":"==");const equals=this.integer(0,Number.MAX_SAFE_INTEGER);const detail=method.value==="getItemDetail"||method.value==="get_item_detail";if(detail&&!isAgentItemDetailId(equals))textFail(method,"Expected an application catalogue item ID or empty 0");return{type:detail?"if-item-detail":method.value==="getItemSpace"||method.value==="get_item_space"?"if-item-space":"if-item-count",slot:slot-1,equals};
     }
     if (method.value === "detect") {
       this.take("AgentDetection"); this.take("."); this.take(this.language === "javascript" ? "Block" : "BLOCK"); this.take(","); const dir = this.direction(); this.take(")"); return { dir };

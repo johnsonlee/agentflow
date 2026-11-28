@@ -202,3 +202,6 @@ export * from "./persistence/npc-action-ownership";
 
 export * from "./simulation/passive-heat";
 export * from './rendering/region-snapshot';
+
+export * from "./automation/item-condition";
+export * from "./ownership/agent-item-detail";
