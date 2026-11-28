@@ -199,3 +199,5 @@ export * from "./education/npc-command";
 export * from "./education/npc-action-plan";
 export * from "./ownership/npc-give";
 export * from "./persistence/npc-action-ownership";
+
+export * from "./simulation/passive-heat";

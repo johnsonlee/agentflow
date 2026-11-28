@@ -1,3 +1,4 @@
+import {PassiveHeatSystem} from '@craft/engine';
 import {NpcActionSession,type NpcCommandOutcome,type NpcActionReceipt} from "./npcActionSession";
 import {giveNpcItemExact,type NpcLocalCommand} from "@craft/engine";
 import { beginBookEdit, bookSessionCurrent, commitBookEdit, type BookEditSession } from "../persistence/bookEdit";
@@ -222,6 +223,7 @@ export class Game {
   readonly farming: FarmingSystem;
   readonly caneGrowth: CaneGrowthSystem;
   readonly caneSupport: CaneSupportSystem;
+  readonly passiveHeat: PassiveHeatSystem;
   private openFurnace: string | null = null;
   /** Seconds the use button has been held on food. */
   private eatTimer = 0;
@@ -338,6 +340,9 @@ export class Game {
     this.registerCleanup("farming", () => this.farming.dispose());
     this.caneSupport = new CaneSupportSystem(this.world, this.dropSink);
     this.registerCleanup("cane-support", () => this.caneSupport.dispose());
+    const heatWorld=this.world;
+    this.passiveHeat=new PassiveHeatSystem(heatWorld,()=>Game.activeWriter===this&&this.world===heatWorld&&this.running&&!this.prepared&&!this.stopped&&!Game.handoffBusy&&!this.paused&&!this.dead&&!this.actionsNeedRecovery&&!this.ownershipBusy);
+    this.registerCleanup("passive Heat",()=>this.passiveHeat.dispose());
     const restoredCaneGrowth = readCaneGrowthState(save?.caneGrowth);
     this.caneGrowth = new CaneGrowthSystem(this.world, restoredCaneGrowth.kind === "valid" ? restoredCaneGrowth.data : undefined);
     this.registerCleanup("Cane growth", () => this.caneGrowth.dispose());
@@ -1290,6 +1295,7 @@ export class Game {
       this.redstone.update(dt);
       this.farming.update(dt, 15 - skyDarken(skyAt(this.timeOfDay,this.world.dimension).light));
       this.caneSupport.update(dt);
+      this.passiveHeat.update(dt);
       this.caneGrowth.update(dt);
       for (const f of this.furnaces.values()) tickFurnace(f, dt);
       this.reconcileChestOwners();this.updateBrewingStations(dt);

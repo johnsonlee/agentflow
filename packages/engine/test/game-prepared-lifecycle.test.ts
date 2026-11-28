@@ -89,3 +89,30 @@ it("prepared and stopped Game instances cannot fabricate a fresh RAF delta",()=>
  s.now.mockReturnValue(1000);s.g.start();saveProbe(s.g);expect(s.g.stop()).toBe(true);s.fire(1020);
  expect(s.intervals).toEqual([]);expect(s.g.lastFrameDeltaSeconds).toBeNull();expect(s.callbacks).toEqual([]);
 });
+
+// Exercise the actual Game-owned Heat lifecycle predicate; rendering remains the existing fixture boundary.
+import {blockId as heatBlockId,reserveInventoryMutation} from '../src/index';
+function heatAdvance(g:Game):void {for(let i=0;i<40;i++)g.passiveHeat.update(.05);}
+function heatBed(g:Game):void {g.world.setBlock(8,80,8,heatBlockId('placed_heat_block'));g.world.setBlock(9,80,8,heatBlockId('ice'));}
+function retireHeatGame(g:Game):void {(g as unknown as{retireWithoutSave():void}).retireWithoutSave();}
+it('actual Game Heat stays inert before start, while paused, recovering or inventory-leased, then proceeds without cargo change',()=>{
+ const g=game();saveProbe(g);heatBed(g);const cargo=g.inventory.toJSON();
+ try {
+  heatAdvance(g);expect(g.world.getLoadedBlock(9,80,8)).toBe(heatBlockId('ice'));g.start();g.paused=true;heatAdvance(g);expect(g.world.getLoadedBlock(9,80,8)).toBe(heatBlockId('ice'));g.paused=false;
+  // Explicit CPU-only recovery-field seam; browser tests may not inject private owners.
+  Object.assign(g,{recoverySections:['fluids']});heatAdvance(g);expect(g.world.getLoadedBlock(9,80,8)).toBe(heatBlockId('ice'));Object.assign(g,{recoverySections:[]});
+  const lease=reserveInventoryMutation(g.inventory)!;expect(lease).toBeTruthy();try{heatAdvance(g);expect(g.world.getLoadedBlock(9,80,8)).toBe(heatBlockId('ice'));}finally{lease.cancel();}
+  heatAdvance(g);expect(g.world.getLoadedBlock(9,80,8)).toBe(heatBlockId('water'));expect(g.inventory.toJSON()).toEqual(cargo);
+ }finally{retireHeatGame(g);}
+});
+it('actual writer replacement and retirement prevent old World Heat from modifying either world',()=>{
+ const old=game();saveProbe(old);old.start();heatBed(old);const next=game();saveProbe(next);
+ try{heatAdvance(old);expect(old.world.getLoadedBlock(9,80,8)).toBe(heatBlockId('ice'));const nextEdits=next.world.exportEdits();retireHeatGame(old);heatAdvance(old);expect(old.world.getLoadedBlock(9,80,8)).toBe(heatBlockId('ice'));expect(next.world.exportEdits()).toEqual(nextEdits);}finally{retireHeatGame(old);retireHeatGame(next);}
+});
+it('prepared arrival Heat does not run or discover terrain before the real handoff',()=>{
+ const p=prepare();heatBed(p);const count=p.world.loadedChunkCount();try{p.start();heatAdvance(p);expect(p.world.getLoadedBlock(9,80,8)).toBe(heatBlockId('ice'));expect(p.world.loadedChunkCount()).toBe(count);}finally{p.discardPrepared();}
+});
+
+it('actual public Game stop disposes passive Heat work and subscriptions',()=>{
+ const g=game();saveProbe(g);g.start();heatBed(g);expect(g.stop()).toBe(true);heatAdvance(g);expect(g.world.getLoadedBlock(9,80,8)).toBe(heatBlockId('ice'));g.world.setBlock(9,81,8,heatBlockId('snow'));heatAdvance(g);expect(g.world.getLoadedBlock(9,81,8)).toBe(heatBlockId('snow'));
+});

@@ -40,6 +40,7 @@ export class World {
   private readonly edits = new Map<string, Map<number, number>>();
   private readonly listeners = new Set<ChunkListener>();
   private readonly blockListeners = new Set<BlockListener>();
+  private readonly loadedListeners = new Set<ChunkListener>();
   /** Chunks whose light changed during the current update (to re-mesh them). */
   private readonly lightTouched = new Set<string>();
   private lastPeek: Chunk | undefined;
@@ -85,6 +86,7 @@ export class World {
       this.loadingChunks++;
       try{this.reconcileLoadedFluids(chunk);this.lightChunk(chunk);}
       finally{this.loadingChunks--;if(this.loadingChunks===0)this.flushNotifications();}
+      for (const listener of [...this.loadedListeners]) try { listener(cx,cz); } catch { /* Loaded-state observation cannot undo a loaded chunk. */ }
     }
     return chunk;
   }
@@ -299,6 +301,12 @@ export class World {
     if(!(y>=0&&y<WORLD_HEIGHT)||!(Math.abs(x)<=WORLD_BORDER)||!(Math.abs(z)<=WORLD_BORDER))return;
     this.getChunk(toChunkCoord(x),toChunkCoord(z));if(this.getLoadedBlock(x,y,z)===id)return;
     this.commitBlockBatch([[x,y,z,id]],finalize);
+  }
+
+  /** Post-load observation, including restored edits; it never requests or exposes raw terrain. */
+  onChunkLoaded(listener:ChunkListener):()=>void {
+    this.loadedListeners.add(listener);
+    return ()=>this.loadedListeners.delete(listener);
   }
 
   /** Subscribes to individual block changes (after light is updated). */
