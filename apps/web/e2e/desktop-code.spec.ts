@@ -70,6 +70,13 @@ test.describe("PC browser: Education Edition Code Builder and Agent", () => {
     test.setTimeout(180_000);
     await createWorld(page);
     await settle(page);
+    // Create a real complete checkpoint before injecting an invalid live AST.
+    const checkpoint = await page.evaluate(() => {
+      const saved = window.__craft.game!.save();
+      return { saved, raw: localStorage.getItem("craft.save.v1") };
+    });
+    expect(checkpoint.saved).toBe(true);
+    if (checkpoint.raw === null) throw Error("Successful save did not create a checkpoint");
     // A program the editor can't produce (e.g. from a hand-edited save).
     await page.evaluate(() => {
       window.__craft.game!.programs.push({
@@ -85,9 +92,38 @@ test.describe("PC browser: Education Edition Code Builder and Agent", () => {
     const t0 = await page.evaluate(() => window.__craft.game!.renderer.renderer.info.render.frame);
     await expect.poll(() => page.evaluate(() => window.__craft.game!.renderer.renderer.info.render.frame)).toBeGreaterThan(t0);
 
-    // Save it, then load the world: the corrupt program is dropped with a message.
-    await page.evaluate(() => window.__craft.game!.save());
+    // Invalid authoritative programs must not replace the known valid checkpoint.
+    const refused = await page.evaluate(() => {
+      const before = localStorage.getItem("craft.save.v1");
+      const saved = window.__craft.game!.save();
+      return { saved, saveError: window.__craft.game!.saveError, before, after: localStorage.getItem("craft.save.v1") };
+    });
+    expect(refused.saved).toBe(false);
+    expect(refused.saveError).toBe("Saved program is invalid: Unknown direction sideways");
+    expect(refused.before).toBe(checkpoint.raw);
+    expect(refused.after).toBe(checkpoint.raw);
+
+    // A disclosed hand-edited file fixture tests the separate cold program validator.
+    // Preserve the COMPLETE saved world/owner DTO; change only its programs field.
+    // Leave the live invalid AST in place: the real pagehide save must still refuse.
+    const corruption = await page.evaluate(() => {
+      const key = "craft.save.v1", raw = localStorage.getItem(key);
+      if (raw === null) throw Error("Missing complete checkpoint");
+      const before: unknown = JSON.parse(raw);
+      if (before === null || typeof before !== "object" || Array.isArray(before)) throw Error("Malformed complete checkpoint");
+      const programs = Object.getOwnPropertyDescriptor(before, "programs");
+      if (!programs || !("value" in programs) || !Array.isArray(programs.value) || programs.value.length !== 0) throw Error("Fresh world checkpoint must have its original empty program list");
+      const invalid = structuredClone(window.__craft.game!.programs);
+      if (invalid.length !== 1 || invalid[0].name !== "Broken") throw Error("Original invalid AST was replaced");
+      const after = { ...before, programs: invalid }, text = JSON.stringify(after);
+      localStorage.setItem(key, text);
+      return { before, after, raw: text };
+    });
+    expect(Object.entries(corruption.after).filter(([key]) => key !== "programs")).toEqual(
+      Object.entries(corruption.before).filter(([key]) => key !== "programs"),
+    );
     await page.reload();
+    expect(await page.evaluate(() => localStorage.getItem("craft.save.v1"))).toBe(corruption.raw);
     await page.getByRole("button", { name: /Continue/ }).click();
     await waitForTerrain(page);
     expect(await page.evaluate(() => window.__craft.game!.loadErrors)).toEqual(['Program 1 "Broken": Unknown direction sideways']);

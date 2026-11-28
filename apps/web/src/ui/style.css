@@ -463,6 +463,33 @@ body.touch .chat-log { top: max(8px, env(safe-area-inset-top)); bottom: auto; ma
 .element-lookup .chem-status { flex-basis: 100%; color: #8a1c1c; }
 .particle-value:disabled { color: #f3f0e7; opacity: 1; }
 
+/* The constructor's controls, result and description cannot share one narrow row.
+ * Reflow only this station; the inventory panel remains the native scroll surface. */
+@media (max-width: 600px) {
+  .chemistry[data-station="element_constructor"] { width: 100%; min-width: 0; }
+  .chemistry[data-station="element_constructor"] > .crafting {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 12px;
+    width: 100%;
+    min-width: 0;
+  }
+  .chemistry[data-station="element_constructor"] .particle-steppers { grid-column: 1 / -1; min-width: 0; }
+  .chemistry[data-station="element_constructor"] .particle-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 44px 56px 44px;
+  }
+  .chemistry[data-station="element_constructor"] .particle-label { width: auto; min-width: 0; overflow-wrap: anywhere; }
+  .chemistry[data-station="element_constructor"] .particle-value { width: 100%; min-width: 0; }
+  .chemistry[data-station="element_constructor"] .stepper { width: 44px; padding-inline: 0; }
+  .chemistry[data-station="element_constructor"] .craft-arrow { justify-self: end; }
+  .chemistry[data-station="element_constructor"] .craft-result { min-width: calc(var(--slot) * 1.25); }
+  .chemistry[data-station="element_constructor"] .chem-status { grid-column: 1 / -1; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+  .chemistry[data-station="element_constructor"] .element-lookup { width: 100%; min-width: 0; }
+  .chemistry[data-station="element_constructor"] .element-lookup > .item-cell { flex-shrink: 0; }
+  .chemistry[data-station="element_constructor"] .element-lookup .hint { min-width: 0; overflow-wrap: anywhere; }
+}
+
 /* Title content remains reachable when short touch screens need to scroll. */
 .title-screen { overflow-y: auto; justify-content: flex-start; }
 .title-screen > :first-child { margin-top: auto; }

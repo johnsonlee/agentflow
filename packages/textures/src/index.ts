@@ -13,3 +13,5 @@ export * from "./resource-packs/resource-pack";
 export * from "./atlas/checksum";
 
 export * from './atlas/export-source';
+
+export {encodeRgbaPng, pngCrc32} from './encoding/rgba-png';

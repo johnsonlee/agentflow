@@ -1,3 +1,4 @@
+import {replaceStaticAtlasImage} from './exact-atlas-image';
 import * as THREE from 'three';
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
 import {meshStaticRegion,type MeshData,type StaticRegionSnapshot} from '@craft/engine';
@@ -35,6 +36,6 @@ export async function buildStaticRegionGlb(input:StaticModelInput,current:()=>bo
   };
   append('Static blocks',data.solid,false,.5);append('Static translucent blocks',data.translucent,true,.01);append('Static water',data.liquid,true,0);
   group.name='App static region';group.userData={format:'agentflow-static-region-v1',bounds:input.region.bounds,dimension:input.region.dimension,units:'one voxel is one meter (app choice)',excludes:'actors, contents, editable world, held lighting, fog'};
-  check();const bytes=await new GLTFExporter().parseAsync(group,{binary:true,onlyVisible:true});check();if(!(bytes instanceof ArrayBuffer))throw Error('The generated file is not a binary model.');validateStaticGlb(bytes);return new Blob([bytes],{type:'model/gltf-binary'});
+  check();const bytes=await new GLTFExporter().parseAsync(group,{binary:true,onlyVisible:true});check();if(!(bytes instanceof ArrayBuffer))throw Error('The generated file is not a binary model.');const exact=replaceStaticAtlasImage(bytes,input.atlas,()=>!signal.aborted&&current());check();validateStaticGlb(exact);return new Blob([exact],{type:'model/gltf-binary'});
  }finally{signal.removeEventListener('abort',dispose);dispose();}
 }

@@ -1,3 +1,4 @@
+import {staticImageContainer} from './helpers/static-image-container';
 import {afterEach,expect,it,vi} from 'vitest';
 import * as THREE from 'three';
 const encoder=vi.hoisted(()=>({parse:vi.fn()}));
@@ -17,13 +18,17 @@ it('rejects malformed framing, version, length, chunk order, alignment and asset
  expect(()=>validateStaticGlb(framed())).not.toThrow();for(const offset of [0,4,8,12,16]){const b=framed();new DataView(b).setUint32(offset,1,true);expect(()=>validateStaticGlb(b)).toThrow();}expect(()=>validateStaticGlb(new ArrayBuffer(20))).toThrow();expect(()=>validateStaticGlb(framed('1.0'))).toThrow();
 });
 it('constructs only a detached static group and disposes its resources on encoder success',async()=>{
- const geometry=vi.spyOn(THREE.BufferGeometry.prototype,'dispose'),material=vi.spyOn(THREE.Material.prototype,'dispose'),texture=vi.spyOn(THREE.Texture.prototype,'dispose');let saved:THREE.Group|undefined;
- encoder.parse.mockImplementation((group:THREE.Group,options:unknown)=>{saved=group;expect(options).toEqual({binary:true,onlyVisible:true});expect(group.children.map(c=>c.name)).toEqual(['Static blocks','Static water']);expect(Object.keys(group.userData).sort()).toEqual(['bounds','dimension','excludes','format','units']);for(const owner of ['inventory','agent','chests','slots'])expect(Object.hasOwn(group.userData,owner)).toBe(false);const mesh=group.children[0]as THREE.Mesh;const colors=mesh.geometry.getAttribute('color');expect(colors.getX(0)).toBe(colors.getY(0));expect(colors.getY(0)).toBe(colors.getZ(0));return Promise.resolve(framed());});
- const blob=await buildStaticRegionGlb(input(),()=>true,new AbortController().signal);expect(blob.type).toBe('model/gltf-binary');expect(saved?.children).toEqual([]);expect(geometry).toHaveBeenCalledTimes(2);expect(material).toHaveBeenCalledTimes(2);expect(texture).toHaveBeenCalledOnce();
+ const model=input();const geometry=vi.spyOn(THREE.BufferGeometry.prototype,'dispose'),material=vi.spyOn(THREE.Material.prototype,'dispose'),texture=vi.spyOn(THREE.Texture.prototype,'dispose');let saved:THREE.Group|undefined;
+ encoder.parse.mockImplementation((group:THREE.Group,options:unknown)=>{saved=group;expect(options).toEqual({binary:true,onlyVisible:true});expect(group.children.map(c=>c.name)).toEqual(['Static blocks','Static water']);expect(Object.keys(group.userData).sort()).toEqual(['bounds','dimension','excludes','format','units']);for(const owner of ['inventory','agent','chests','slots'])expect(Object.hasOwn(group.userData,owner)).toBe(false);const mesh=group.children[0]as THREE.Mesh;const colors=mesh.geometry.getAttribute('color');expect(colors.getX(0)).toBe(colors.getY(0));expect(colors.getY(0)).toBe(colors.getZ(0));return Promise.resolve(staticImageContainer(model.atlas).bytes);});
+ const blob=await buildStaticRegionGlb(model,()=>true,new AbortController().signal);expect(blob.type).toBe('model/gltf-binary');expect(saved?.children).toEqual([]);expect(geometry).toHaveBeenCalledTimes(2);expect(material).toHaveBeenCalledTimes(2);expect(texture).toHaveBeenCalledOnce();
 });
 it('releases owned resources on abort while an encoder is pending and refuses its late result',async()=>{
  let resolve!:(bytes:ArrayBuffer)=>void;encoder.parse.mockImplementation(()=>new Promise<ArrayBuffer>(r=>{resolve=r;}));const disposed=vi.spyOn(THREE.Texture.prototype,'dispose'),abort=new AbortController(),pending=buildStaticRegionGlb(input(),()=>true,abort.signal);abort.abort();expect(disposed).toHaveBeenCalledOnce();resolve(framed());await expect(pending).rejects.toThrow(/cancelled/);expect(disposed).toHaveBeenCalledOnce();
 });
 it('cleans up an encoder failure without accepting a partial file',async()=>{
  encoder.parse.mockRejectedValueOnce(Error('encoder failure'));const disposed=vi.spyOn(THREE.Texture.prototype,'dispose');await expect(buildStaticRegionGlb(input(),()=>true,new AbortController().signal)).rejects.toThrow('encoder failure');expect(disposed).toHaveBeenCalledOnce();
+});
+
+it('refuses a framed but non-image-tail exporter result and still releases every owned resource',async()=>{
+ encoder.parse.mockResolvedValueOnce(framed());const disposed=vi.spyOn(THREE.Texture.prototype,'dispose');await expect(buildStaticRegionGlb(input(),()=>true,new AbortController().signal)).rejects.toThrow();expect(disposed).toHaveBeenCalledOnce();
 });
