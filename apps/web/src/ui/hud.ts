@@ -1,3 +1,4 @@
+import {RecentChat,type RecentChatSource} from './recent-chat';
 import {bindActionButton}from './actionButton';
 import type{HeldCameraMode}from '@craft/engine';
 import {furnaceMutationBusy,setFurnaceFuel,takeFurnaceOutput} from "@craft/engine";
@@ -39,6 +40,9 @@ export class Hud {
   private readonly actionDisposers:Array<()=>void>=[];
   private readonly messageTimers = new Set<ReturnType<typeof setTimeout>>();
   readonly root = el("div", "hud");
+  private readonly recentMessages=new RecentChat();
+  readonly recentChat:RecentChatSource=this.recentMessages;
+  setChatTranscriptVisible(open:boolean):void {if(!this.disposed)this.log.hidden=open;}
   private readonly hotbar = el("div", "hotbar");
   private readonly slots: HTMLElement[] = [];
   private readonly hearts = el("div", "hearts");
@@ -278,6 +282,7 @@ export class Hud {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.recentMessages.dispose();
     let failure: unknown;
     for(const dispose of this.actionDisposers.splice(0)){try{dispose();}catch(error){failure??=error;}}
     for (const timer of this.messageTimers) {
@@ -303,6 +308,7 @@ export class Hud {
     this.messageLater(() => line.classList.add("fade"), 6000);
     this.messageLater(() => line.remove(), 7000);
     while (this.log.children.length > 8) this.log.firstChild?.remove();
+    this.recentMessages.append(text);
   }
 }
 

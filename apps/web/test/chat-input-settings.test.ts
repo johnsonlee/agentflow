@@ -5,13 +5,16 @@ import {CHAT_TEXT_SIZE_KEY, type ChatStorage} from '../src/ui/chat-text-size';
 /** Minimal event/focus fixture; does not emulate native layout, tab order or select defaults. */
 class Cell extends EventTarget {
   children: Cell[]=[]; parent: Cell|null=null; className='';textContent='';hidden=false;value='';type='';
+  selectionStart:number|null=0;selectionEnd:number|null=0;selectionDirection:'forward'|'backward'|'none'='none';
+  scrollTop=0;scrollHeight=0;clientHeight=0;offsetTop=0;offsetHeight=0;
+  setSelectionRange(start:number,end:number,direction:'forward'|'backward'|'none'='none'):void {this.selectionStart=Math.min(start,this.value.length);this.selectionEnd=Math.min(end,this.value.length);this.selectionDirection=direction;}
   attrs:Record<string,string>={};styles:Record<string,string>={};
   style={setProperty:(key:string,value:string)=>{this.styles[key]=value;}};
   append(...nodes:Cell[]):void {for(const n of nodes){n.remove();n.parent=this;this.children.push(n);}}
   appendChild(node:Cell):Cell {this.append(node);return node;}
   setAttribute(key:string,value:string):void {this.attrs[key]=value;}
-  focus():void {active=this;}
-  blur():void {if(active===this)active=null;}
+  focus():void {if(active===this)return;const old=active;active=null;old?.dispatchEvent(new Event('blur'));active=this;}
+  blur():void {if(active===this){active=null;this.dispatchEvent(new Event('blur'));}}
   remove():void {if(this.parent)this.parent.children=this.parent.children.filter(n=>n!==this);this.parent=null;}
 }
 let active:Cell|null=null;
@@ -27,7 +30,7 @@ function send(node:Cell,type:string,fields:Record<string,unknown>={}) {
   const event=new Event(type,{cancelable:true,bubbles:true});Object.assign(event,fields);
   const stop=vi.spyOn(event,'stopPropagation');node.dispatchEvent(event);return{event,stop};
 }
-beforeEach(()=>{active=null;vi.stubGlobal('document',{createElement:()=>new Cell()});});
+beforeEach(()=>{active=null;vi.stubGlobal('window',new EventTarget());vi.stubGlobal('document',{createElement:()=>new Cell(),get activeElement(){return active;}});});
 afterEach(()=>{vi.unstubAllGlobals();vi.restoreAllMocks();});
 it('opens settings without command dispatch, restores draft focus and closes chat only on second Escape',()=>{
   const s=setup();s.chat.show('/time set day');send(s.named('Chat text size settings'),'click');

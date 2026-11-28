@@ -649,3 +649,17 @@ body.touch .chat-log { top: max(8px, env(safe-area-inset-top)); bottom: auto; ma
 .chat-text-settings button { margin: 6px 6px 0 0; }
 .chat-settings-status { margin: 6px 0 0; overflow-wrap: anywhere; }
 .chat-input :focus-visible { outline: 3px solid #ffd54a; outline-offset: -3px; }
+
+/* Session-only recent chat reader. Closed HUD messages retain their original lifetime. */
+.chat-log[hidden] { display: none; }
+.chat-input { display: flex; flex-direction: column; gap: 6px; max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px); }
+.chat-input[hidden] { display: none; }
+.chat-entry-row { flex: 0 0 auto; flex-wrap: wrap; }
+.chat-entry-row input { flex: 1 1 160px; }
+.chat-text-settings, .chat-reader-controls, .chat-reader-status { flex: 0 0 auto; }
+.chat-reader-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; background: rgba(0,0,0,.9); padding: 4px 6px; color: white; }
+.chat-reader-controls span { flex: 1 1 160px; font-size: max(16px,var(--chat-text-size,13px)); }
+.chat-transcript { position: relative; flex: 0 1 30dvh; min-height: 44px; max-height: 30dvh; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; touch-action: pan-y; pointer-events: auto; background: rgba(0,0,0,.85); padding: 6px; color: white; font-size: var(--chat-text-size,13px); box-sizing: border-box; }
+.chat-reader-line { margin: 0 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat-reader-status { margin: 0; padding: 0 6px; background: rgba(0,0,0,.9); color: white; font-size: 16px; }
+.chat-reader-status:empty { display: none; }
