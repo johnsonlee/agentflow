@@ -432,6 +432,7 @@ body.touch .chat-log { top: max(8px, env(safe-area-inset-top)); bottom: auto; ma
 .palette-tabs { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
 .palette-tab.active { box-shadow: inset 0 0 0 3px #fff; }
 .chemistry { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.chemistry[data-station="element_constructor"] .craft-result { flex-shrink: 0; }
 .particle-steppers { display: flex; flex-direction: column; gap: 4px; }
 .particle-row { display: flex; align-items: center; gap: 6px; }
 .particle-label { width: 78px; font-size: 13px; }
