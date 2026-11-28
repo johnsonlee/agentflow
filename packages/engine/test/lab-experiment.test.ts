@@ -13,7 +13,7 @@ for (const r of LAB_REACTIONS) it(`explicit plan preserves ${r.product} recipe, 
 it('35 Compound Creator formulas and118 elements are untouched; new product appends after Camera', () => {
   expect(COMPOUNDS).toHaveLength(35); expect(ELEMENTS.map(e => e.z)).toEqual(Array.from({ length: 118 }, (_, i) => i + 1));
   for (const c of COMPOUNDS) expect(createCompound(c.recipe.map(([s, count]) => ({ id: stackId(ELEMENTS.find(e => e.symbol === s)!.name.toLowerCase()), count })))).toEqual({ id: stackId(c.name) });
-  expect(stackId('camera')).toBe(860); expect(stackId('garbage')).toBe(861); expect(ITEMS.at(-1)?.name).toBe('garbage');
+  expect(stackId('camera')).toBe(860); expect(stackId('garbage')).toBe(861); expect(ITEMS[605]?.name).toBe('garbage');
 });
 it('ordinary eligible unmatched/extra-quantity mixtures plan one Garbage without mutating source', () => {
   for (const g of [grid(item('oxygen')), grid(item('iron', 2), item('water_compound'), item('salt'), item('charcoal'))]) {

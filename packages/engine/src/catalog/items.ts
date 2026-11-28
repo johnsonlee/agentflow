@@ -36,7 +36,9 @@ export interface ToolSpec {
 
 export const ARMOR_SLOTS = ["head", "chest", "legs", "feet"] as const;
 export type ArmorSlot = typeof ARMOR_SLOTS[number];
-export type ArmorMaterial = "iron" | "golden" | "diamond" | "leather";
+export type ArmorMaterial = "iron" | "golden" | "diamond" | "leather" | "chainmail";
+/** Only these complete sets have existing craft recipes; Chainmail is one explicit chest piece. */
+type CraftableArmorMaterial = Exclude<ArmorMaterial, "chainmail">;
 export interface ArmorSpec {
   slot: ArmorSlot;
   material: ArmorMaterial;
@@ -109,7 +111,7 @@ const PLACED_PRODUCTS = new Set(["heat_block", "underwater_torch", "glow_stick"]
 
 // Standard armor values. Slots use the same 11/16/15/13 durability factors.
 // Chestplate durability is documented by minecraft.net's Taking Inventory: Chestplate.
-const ARMOR_STATS: Record<ArmorMaterial, { multiplier: number; points: readonly number[] }> = {
+const ARMOR_STATS: Record<CraftableArmorMaterial, { multiplier: number; points: readonly number[] }> = {
   iron: { multiplier: 15, points: [2, 6, 5, 2] },
   golden: { multiplier: 7, points: [2, 5, 3, 1] },
   diamond: { multiplier: 33, points: [3, 8, 6, 3] },
@@ -117,13 +119,13 @@ const ARMOR_STATS: Record<ArmorMaterial, { multiplier: number; points: readonly 
   // Minecraft chestplate's 3 points / 80 durability has a primary numeric reference.
   leather: { multiplier: 5, points: [1, 3, 2, 1] },
 };
-const ARMOR_MATERIAL_NAMES: Record<ArmorMaterial, string> = { iron: "Iron", golden: "Golden", diamond: "Diamond", leather: "Leather" };
+const ARMOR_MATERIAL_NAMES: Record<CraftableArmorMaterial, string> = { iron: "Iron", golden: "Golden", diamond: "Diamond", leather: "Leather" };
 const ARMOR_KINDS = ["helmet", "chestplate", "leggings", "boots"] as const;
 const ARMOR_DURABILITY_FACTORS = [11, 16, 15, 13] as const;
 const ARMOR_KIND_NAMES = ["Helmet", "Chestplate", "Leggings", "Boots"] as const;
 // Declared vanilla English labels in the retained Education 1.26.33 client.
 const LEATHER_KIND_NAMES = ["Cap", "Tunic", "Pants", "Boots"] as const;
-function armor(material: ArmorMaterial, index: number): Omit<ItemDef, "id"> {
+function armor(material: CraftableArmorMaterial, index: number): Omit<ItemDef, "id"> {
   const stats = ARMOR_STATS[material];
   const name = `${material}_${ARMOR_KINDS[index]}`;
   return {
@@ -262,6 +264,11 @@ const specs: Omit<ItemDef, "id">[] = [
   { name: "camera", displayName: "Camera", maxStack: 1, icon: "item_camera" },
   // Append after Camera860; never extend the positional legacy LAB_PRODUCTS array.
   { name: "garbage", displayName: "Garbage", maxStack: MAX_STACK, icon: "item_product_garbage", chem: { kind: "product" } },
+  // Root fresh590 census reserves862 after all606 existing owners. General Minecraft
+  // Chestplate article gives5 protection/240 durability; selected Education parity is unverified.
+  // No recipe, loot/trade chance, other Chainmail pieces or worn-body/native sprite is implied.
+  { name: "chainmail_chestplate", displayName: "Chainmail Chestplate", maxStack: 1, icon: "item_chainmail_chestplate",
+    armor: { slot: "chest", material: "chainmail", points: 5, durability: 240 } },
 ];
 
 if (specs.length > ITEM_ID_LIMIT - ITEM_ID_BASE + 1) throw new Error("Item namespace exhausted");

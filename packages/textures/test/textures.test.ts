@@ -69,7 +69,7 @@ describe("procedural textures", () => {
     expect(new Set(TILE_NAMES.map(name => Buffer.from(generateTile(name)).toString("base64"))).size).toBe(TILE_NAMES.length - 8);
   });
 
-  it("uses transparency only where Minecraft does (leaves, glass, plants, water)", () => {
+  it("uses transparency only for the explicit declared application tile set", () => {
     const alphaTiles = TILE_NAMES.filter((n) => {
       const d = generateTile(n);
       for (let i = 3; i < d.length; i += 4) if (d[i] < 255) return true;
@@ -81,6 +81,7 @@ describe("procedural textures", () => {
         ...DYE_COLORS.map((c) => `hardened_${c.name}_stained_glass`),
         "sugar_cane_plant", "item_sugar_cane", "item_paper",
         "item_leather_helmet", "item_leather_chestplate", "item_leather_leggings", "item_leather_boots",
+        "item_chainmail_chestplate",
         "item_iron_nugget", "item_gold_nugget",
         "item_bone", "item_bone_meal", "item_camera",
         "blue_torch", "red_torch", "purple_torch", "green_torch",

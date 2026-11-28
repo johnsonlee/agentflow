@@ -906,4 +906,5 @@ export const ATLAS_TEXTURE_CATALOG: readonly string[] = Object.freeze([
   "hardened_green_stained_glass",
   "hardened_red_stained_glass",
   "hardened_black_stained_glass",
+  "item_chainmail_chestplate",
 ]);

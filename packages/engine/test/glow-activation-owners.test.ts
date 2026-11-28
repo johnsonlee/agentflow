@@ -105,7 +105,7 @@ describe("untimed glow state across actual engine owners", () => {
   });
 
   it("retains existing Glow identities with the append-only Spider Eye catalog sizes", () => {
-    expect([ITEMS.length, BLOCKS.length, RECIPES.length, allAtlasTextureNames().length]).toEqual([606,361,221,936]);
+    expect([ITEMS.length, BLOCKS.length, RECIPES.length, allAtlasTextureNames().length]).toEqual([607,361,221,937]);
     expect(stackId("glow_stick")).toBe(426); expect(stackId("red_glow_stick")).toBe(793);
   });
 

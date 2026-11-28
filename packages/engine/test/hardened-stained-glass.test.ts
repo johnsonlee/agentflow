@@ -14,8 +14,8 @@ function ingredients(color: string, count = 2): CraftingGrid {
 
 it("appends only the approved extended block IDs while every old block and item identity stays exact", () => {
   expect(BLOCKS.slice(0, 345).map(({id,name}) => ({id,name}))).toEqual(oldIDs.blocks);
-  expect(ITEMS.map(({id,name}) => ({id,name}))).toEqual(oldIDs.items);
-  expect(ITEMS).toHaveLength(606); expect(BLOCKS).toHaveLength(361);
+  expect(ITEMS.slice(0,606).map(({id,name}) => ({id,name}))).toEqual(oldIDs.items);
+  expect(ITEMS).toHaveLength(607); expect(BLOCKS).toHaveLength(361);
   expect(BLOCKS.slice(345).map(({id,name}) => [id,name])).toEqual(DYE_COLORS.map((c,i) => [32887+i,hardened(c.name)]));
   for (const color of DYE_COLORS) {
     const name=hardened(color.name), id=blockId(name);

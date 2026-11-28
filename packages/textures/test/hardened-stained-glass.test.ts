@@ -5,8 +5,8 @@ import oldNames from "./fixtures/hardened-glass-base-5f-atlas.json";
 
 it("appends sixteen distinct original translucent reinforcement tiles without moving any prior atlas UV",()=>{
  const names=allAtlasTextureNames(),newNames=DYE_COLORS.map(c=>`hardened_${c.name}_stained_glass`);
- expect(names).toHaveLength(936);expect(names.slice(0,920)).toEqual(oldNames);expect(names.slice(920)).toEqual(newNames);
- expect(TILE_NAMES).toHaveLength(345);expect(TILE_NAMES.slice(329)).toEqual(newNames);
+ expect(names).toHaveLength(937);expect(names.slice(0,920)).toEqual(oldNames);expect(names.slice(920,936)).toEqual(newNames);
+ expect(TILE_NAMES).toHaveLength(346);expect(TILE_NAMES.slice(329,345)).toEqual(newNames);
  const old=buildAtlas(oldNames),current=buildAtlas(names);expect([current.width,current.height]).toEqual([old.width,old.height]);
  for(const name of oldNames){expect(current.uv(name)).toEqual(old.uv(name));expect(current.tilePixels(name)).toEqual(old.tilePixels(name));}
  const distinct=new Set<string>();
