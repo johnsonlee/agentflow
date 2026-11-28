@@ -155,7 +155,10 @@ export class ChatInput {
     if(selection)this.input.setSelectionRange(selection.start,selection.end,selection.direction);
   }
   private updateLatest():void {
-    this.latestButton.disabled=this.reader.scrollTop+this.reader.clientHeight>=this.reader.scrollHeight;
+    const disabled=this.reader.scrollTop+this.reader.clientHeight>=this.reader.scrollHeight;
+    // Keep Escape/Back reachable when the focused control leaves the tab order.
+    if(disabled&&this.open&&document.activeElement===this.latestButton)this.reader.focus();
+    this.latestButton.disabled=disabled;
   }
   private renderMessages(initial:boolean):void {
     // Only an explicit Latest/open follows the end. Incoming messages preserve a retained

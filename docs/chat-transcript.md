@@ -37,3 +37,11 @@ selection, native-pan, visible-control, cold-preference and ownership checks are
 Browser tests must record real scroll outcomes and ordinary controls, rather than set
 scrollTop or call scrollIntoView to manufacture reachability. Independent required
 post-PR checks and all original ticket gaps remain outstanding.
+
+When Latest becomes disabled at the end of the reader, a focus on that button moves
+to the reader before the disabled state is applied. This also covers layout/font and
+message updates; it does not move focus from the entry, text settings or another
+control. Escape can then return to the preserved draft selection through the existing
+Chat handler. Hidden and disposed Chat instances do not repair focus. This focused
+control repair still needs different source review and new actual final-source browser
+evidence; previous reader checks do not prove this change.
