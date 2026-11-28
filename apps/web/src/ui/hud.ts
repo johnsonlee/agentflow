@@ -1145,44 +1145,4 @@ function durabilityBar(stack: ItemStack): HTMLElement | null {
   return bar;
 }
 
-/** Chat / command input line. */
-export class ChatInput {
-  readonly root = el("form", "chat-input");
-  readonly input = el("input");
-
-  constructor(container: HTMLElement, onSubmit: (text: string) => void, private readonly onClose: () => void) {
-    this.input.type = "text";
-    this.input.placeholder = "Type a command, e.g. /time set night";
-    this.input.autocomplete = "off";
-    this.input.setAttribute("aria-label", "Chat");
-    this.root.appendChild(this.input);
-    this.root.hidden = true;
-    this.root.addEventListener("submit", (e) => {
-      e.preventDefault();
-      const text = this.input.value.trim();
-      this.hide();
-      if (text) onSubmit(text);
-    });
-    this.input.addEventListener("keydown", (e) => {
-      e.stopPropagation();
-      if (e.key === "Escape") this.hide();
-    });
-    container.appendChild(this.root);
-  }
-
-  get open(): boolean {
-    return !this.root.hidden;
-  }
-
-  show(prefix = ""): void {
-    this.root.hidden = false;
-    this.input.value = prefix;
-    this.input.focus();
-  }
-
-  hide(): void {
-    this.root.hidden = true;
-    this.input.blur();
-    this.onClose();
-  }
-}
+export {ChatInput} from './chatInput';

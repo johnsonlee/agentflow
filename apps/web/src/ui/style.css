@@ -217,14 +217,14 @@ html, body {
   gap: 2px;
   max-width: min(70vw, 520px);
 }
-.chat-line { background: rgba(0, 0, 0, 0.45); padding: 3px 6px; font-size: 13px; transition: opacity 1s; }
+.chat-line { background: rgba(0, 0, 0, 0.45); padding: 3px 6px; font-size: var(--chat-text-size, 13px); overflow-wrap: anywhere; transition: opacity 1s; }
 .chat-line.fade { opacity: 0; }
 
 .chat-input { position: absolute; left: 6px; right: 6px; bottom: 6px; z-index: 30; }
 .chat-input[hidden] { display: none; }
 .chat-input input {
   width: 100%;
-  font: 15px var(--ui-font);
+  font: max(16px, var(--chat-text-size, 13px)) var(--ui-font);
   color: #fff;
   background: rgba(0, 0, 0, 0.7);
   border: 0;
@@ -637,3 +637,15 @@ body.touch .chat-log { top: max(8px, env(safe-area-inset-top)); bottom: auto; ma
 .npc-action-controls button,.npc-pending-action button,.npc-pending-action a { min-height:44px; }
 .npc-pending-action { overflow-wrap:anywhere; }
 .npc-links button { min-height:44px; }
+
+/* Chat-only app text sizing; native Education presets and narration are uncalibrated. */
+.chat-input { max-height: calc(100dvh - 16px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; box-sizing: border-box; }
+.chat-entry-row { display: flex; gap: 6px; align-items: stretch; }
+.chat-entry-row input { min-width: 0; flex: 1; box-sizing: border-box; }
+.chat-input button, .chat-input select { min-width: 44px; min-height: 44px; font: max(16px, var(--chat-text-size, 13px)) var(--ui-font); }
+.chat-text-settings { margin: 6px 0 0; padding: 10px; min-width: 0; border: 1px solid #aaa; background: rgba(0,0,0,.9); color: white; font-size: var(--chat-text-size, 13px); }
+.chat-text-settings[hidden] { display: none; }
+.chat-text-settings label { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.chat-text-settings button { margin: 6px 6px 0 0; }
+.chat-settings-status { margin: 6px 0 0; overflow-wrap: anywhere; }
+.chat-input :focus-visible { outline: 3px solid #ffd54a; outline-offset: -3px; }
