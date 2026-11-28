@@ -11,3 +11,5 @@ export * from "./artwork/stained-glass";
 
 export * from "./resource-packs/resource-pack";
 export * from "./atlas/checksum";
+
+export * from './atlas/export-source';

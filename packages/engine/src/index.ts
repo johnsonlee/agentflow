@@ -201,3 +201,4 @@ export * from "./ownership/npc-give";
 export * from "./persistence/npc-action-ownership";
 
 export * from "./simulation/passive-heat";
+export * from './rendering/region-snapshot';

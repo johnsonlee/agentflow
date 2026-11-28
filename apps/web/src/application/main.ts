@@ -1,6 +1,9 @@
+import {showModelExport} from '../ui/modelExport';
+import {snapshotOriginalAtlas} from '@craft/textures';
+import {defaultModelBuilder,downloadBlob} from '../rendering/export/model-export-session';
 import { hasWorldBookPhotos, validateWorldBookImages } from "../persistence/bookImages";
 import {recoverCameraCapture,CAMERA_JOURNAL_KEY}from "../persistence/cameraCaptureJournal";
-import { tryBlockById, blockId, allAtlasTextureNames, parseSave, seedFromString, stackId, type PortalContactTicket, type GameMode, type SaveData } from "@craft/engine";
+import { tryBlockById, blockId, allAtlasTextureNames, parseSave, seedFromString, stackId, WORLD_HEIGHT, type PortalContactTicket, type GameMode, type SaveData } from "@craft/engine";
 import { buildAtlas, MAX_PACK_BYTES, parseLocalTexturePack, type ParsedLocalTexturePack, type TextureAtlas } from "@craft/textures";
 import { readLocalTexturePack, writeLocalTexturePack } from "../persistence/resourcePackStore";
 import { blockIcon } from "../ui/icons";
@@ -334,12 +337,30 @@ function showPause(): void {
   });
   const field = el("label", "field");
   field.append(distanceLabel, distance);
+  let disposeModel:(()=>void)|null=null;
+  const exportModel=button('Export 3D model',()=>{
+    if(game!==g||resourceBusy||disposeModel)return;
+    const generation=resourceGeneration,selectedAtlas=atlas;
+    s.hidden=true;
+    disposeModel=showModelExport(app,{
+      initial:{min:{x:Math.floor(g.body.position.x)-2,y:Math.max(0,Math.min(WORLD_HEIGHT-4,Math.floor(g.body.position.y)-1)),z:Math.floor(g.body.position.z)-2},size:{x:4,y:4,z:4}},
+      current:()=>game===g&&resourceGeneration===generation&&atlas===selectedAtlas&&!resourceBusy&&g.paused&&s.isConnected,
+      onClose:()=>{disposeModel=null;if(game===g&&s.isConnected){s.hidden=false;exportModel.focus();}},
+      services:{prepare(bounds){
+        if(localPack!==null)throw Error('This export uses original app textures only. To choose them, save and return to the title, open Resource Packs, select Use original textures, then reopen the world. Your current pack is unchanged.');
+        if(game!==g||resourceGeneration!==generation||atlas!==selectedAtlas||resourceBusy)throw Error('The world or textures changed. Reopen the model export.');
+        const captured=g.prepareStaticModel(bounds),texture=snapshotOriginalAtlas(selectedAtlas);
+        return{input:{region:captured.snapshot,atlas:texture,daylight:captured.daylight},current:()=>captured.current()&&game===g&&resourceGeneration===generation&&atlas===selectedAtlas&&localPack===null&&!resourceBusy};
+      },build:defaultModelBuilder,download:downloadBlob},
+    });
+  });
   const saveStatus = el("p", "save-status"); saveStatus.setAttribute("role", "alert");
   const s = overlay(
     "pause-screen",
     el("h2", "", "Game Menu"),
     button("Back to Game", close, "mc-button primary"),
     modeButton,
+    exportModel,
     field,
     button("Save & Quit to Title", () => {
       if (!g.stop()) { showSaveStatus(saveStatus, g.saveError); return; }
@@ -351,7 +372,7 @@ function showPause(): void {
     saveStatus,
   );
   const onKey = (e: KeyboardEvent) => {
-    if (e.code === "Escape" && s.isConnected) {
+    if (e.code === "Escape" && s.isConnected && !s.hidden) {
       document.removeEventListener("keydown", onKey);
       close();
     }

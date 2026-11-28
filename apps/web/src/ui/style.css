@@ -663,3 +663,18 @@ body.touch .chat-log { top: max(8px, env(safe-area-inset-top)); bottom: auto; ma
 .chat-reader-line { margin: 0 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .chat-reader-status { margin: 0; padding: 0 6px; background: rgba(0,0,0,.9); color: white; font-size: 16px; }
 .chat-reader-status:empty { display: none; }
+/* Paused static-model export owns a finite scroll surface on short touch viewports. */
+.model-export-panel { display:flex; flex-direction:column; gap:12px; width:min(94vw,640px); max-height:92dvh; overflow:auto; touch-action:pan-y; overscroll-behavior:contain; }
+.model-export-panel > * { flex-shrink:0; min-width:0; }
+.model-export-panel p { margin:0; line-height:1.4; }
+.model-export-bounds { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+.model-export-panel label { display:flex; flex-direction:column; gap:6px; min-width:0; }
+.model-export-panel input { width:100%; min-width:0; min-height:44px; padding:8px; font:inherit; font-size:16px; user-select:text; touch-action:auto; }
+.model-export-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.model-export-actions button { flex:1 1 160px; min-height:44px; }
+.model-export-preview { overflow-wrap:anywhere; }
+@media(max-width:480px) { .model-export-bounds { grid-template-columns:minmax(0,1fr); } .model-export-actions { flex-direction:column; } .model-export-actions button { flex-basis:auto; } }
+
+.model-export-heading { display:flex; flex-wrap:wrap; align-items:center; gap:8px; position:sticky; top:-18px; padding:10px 0; background:#c6c6c6; z-index:1; }
+.model-export-heading h2 { flex:1 1 150px; margin:0; text-align:left; }
+.model-export-heading button { min-height:44px; }

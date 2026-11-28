@@ -1,3 +1,4 @@
+import {requireStaticRegion,regionShapeCell,regionOcclusionCell,regionPackedLight,type StaticRegionSnapshot} from './region-snapshot';
 import{composterParts}from '../catalog/composter';
 import {hayFaceAppearance} from "../catalog/hay-block";
 import { AIR, blockId, isOpaque, tryBlockById } from "../catalog/blocks";
@@ -110,15 +111,24 @@ export function meshChunk(world: World, cx: number, cz: number, uv: UvLookup): C
   const get = (x: number, y: number, z: number) => (y < 0 || y >= WORLD_HEIGHT ? AIR : padded[pidx(x, y, z)]);
   // Packed light (sky << 4 | block) with the same padding; above the world is full sky light.
   const lightAt = (x: number, y: number, z: number) => (y >= WORLD_HEIGHT ? 0xf0 : y < 0 ? 0 : paddedLight[pidx(x, y, z)]);
-  const opaque = (x: number, y: number, z: number) => isOpaque(get(x, y, z));
+  return meshCells(get,get,lightAt,uv,{x:CHUNK_SIZE,y:WORLD_HEIGHT,z:CHUNK_SIZE},0);
+}
+
+/** Static crop uses the exact same shape/face emitter as gameplay chunk rendering. */
+export function meshStaticRegion(snapshot:StaticRegionSnapshot,uv:UvLookup):ChunkMesh {
+  requireStaticRegion(snapshot);
+  return meshCells((x,y,z)=>regionOcclusionCell(snapshot,x,y,z),(x,y,z)=>regionShapeCell(snapshot,x,y,z),(x,y,z)=>regionPackedLight(snapshot,x,y,z),uv,snapshot.bounds.size,-1);
+}
+function meshCells(get:(x:number,y:number,z:number)=>number,context:(x:number,y:number,z:number)=>number,lightAt:(x:number,y:number,z:number)=>number,uv:UvLookup,size:{readonly x:number;readonly y:number;readonly z:number},bottomWorldY:number):ChunkMesh {
+  const opaque = (x: number, y: number, z: number) => isOpaque(context(x, y, z));
 
   const solid = new MeshBuilder();
   const liquid = new MeshBuilder();
   const translucent = new MeshBuilder();
 
-  for (let y = 0; y < WORLD_HEIGHT; y++) {
-    for (let z = 0; z < CHUNK_SIZE; z++) {
-      for (let x = 0; x < CHUNK_SIZE; x++) {
+  for (let y = 0; y < size.y; y++) {
+    for (let z = 0; z < size.z; z++) {
+      for (let x = 0; x < size.x; x++) {
         const id = get(x, y, z);
         if (id === AIR) continue;
         const def = tryBlockById(id);
@@ -141,7 +151,7 @@ export function meshChunk(world: World, cx: number, cz: number, uv: UvLookup): C
           continue;
         }
         if (def.shape === "fence") {
-          for (const bounds of blockRenderBoxes(get, x, y, z, id)) addBox(solid, x, y, z, bounds, def.faces, uv, lightAt(x, y, z));
+          for (const bounds of blockRenderBoxes(context, x, y, z, id)) addBox(solid, x, y, z, bounds, def.faces, uv, lightAt(x, y, z));
           continue;
         }
         if (def.shape === "box" && def.box) {
@@ -159,8 +169,8 @@ export function meshChunk(world: World, cx: number, cz: number, uv: UvLookup): C
           if (isOpaque(n)) continue;
           if (n === id && def.transparent && !def.name.endsWith("leaves")) continue;
           if (isLiquid && n === id) continue;
-          if (ny < 0) continue;
-          const lowerTop = isLiquid && get(x, y + 1, z) !== id;
+          if (ny < bottomWorldY) continue;
+          const lowerTop = isLiquid && context(x, y + 1, z) !== id;
           // A face is lit by the cell it faces (Minecraft's flat lighting); emissive blocks are always bright.
           const light = bright ? 0xff : lightAt(nx, ny, nz);
           const hay=hayFaceAppearance(id,face.dir);

@@ -1,4 +1,5 @@
 import {PassiveHeatSystem} from '@craft/engine';
+import {captureStaticRegion,type RegionBounds,type StaticRegionCapture} from '@craft/engine';
 import {NpcActionSession,type NpcCommandOutcome,type NpcActionReceipt} from "./npcActionSession";
 import {giveNpcItemExact,type NpcLocalCommand} from "@craft/engine";
 import { beginBookEdit, bookSessionCurrent, commitBookEdit, type BookEditSession } from "../persistence/bookEdit";
@@ -844,6 +845,16 @@ export class Game {
     const url = URL.createObjectURL(new Blob([backup], { type: "application/json" }));
     const link = document.createElement("a"); link.href = url; link.download = `${this.name.replace(/[^a-z0-9_-]/gi, "_") || "world"}.json`;
     link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  /** Read-only static export from this paused active world; no save or owner transfer. */
+  prepareStaticModel(bounds:RegionBounds):StaticRegionCapture&{readonly daylight:number} {
+    const source=this.world,time=this.timeOfDay;
+    const ready=()=>Game.activeWriter===this&&this.running&&this.paused&&!this.prepared&&!this.stopped&&!this.dead&&!Game.handoffBusy&&!this.ownershipBusy&&!this.actionsNeedRecovery&&!this.programRunning&&this.world===source&&this.timeOfDay===time;
+    if(!ready())throw Error('Open the current game menu after all actions finish, then retry the model export.');
+    const captured=captureStaticRegion(source,bounds),daylight=skyAt(time,source.dimension).light;
+    if(!ready()||!captured.current())throw Error('The world changed. Retry the model export.');
+    return Object.freeze({snapshot:captured.snapshot,daylight,current:()=>ready()&&captured.current()});
   }
 
   pause(): void {
