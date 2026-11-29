@@ -177,3 +177,25 @@ it('never renders a writable-owner refusal or closes B when the owner check itse
  const s=setup(),replacement=replacementBook();choose(s);s.onCurrent(()=>showAndReadReplacement(s,replacement));expect(s.screen.userClose()).toBe(false);
  expect(s.screen.open).toBe(true);expect(s.node('Book page').value).toBe('Replacement visible');expect(walk(s.root).some(node=>node.textContent==='This book owner changed. Close and reopen it.')).toBe(false);expect(s.commit).not.toHaveBeenCalled();expect(s.port.calls.at(-1)).toBe('speak');expect(s.port.watchers.size).toBe(1);s.node('Done').click();expect(s.commit).toHaveBeenLastCalledWith(replacement.book,undefined);
 });
+
+it('stale book context while cleanup is pending does not recurse synchronize/stop or change source owners',()=>{
+ vi.useFakeTimers();try{
+  const port=new Speech();port.pause=()=>{port.calls.push('pause');};const s=setup(undefined,port),before=JSON.stringify(s.source);choose(s);read(s);const events=port.rows[0].events;s.node('Pause reading').click();s.setCurrent(false);for(const watcher of port.watchers)watcher();
+  expect(port.calls).toEqual(['speak','pause','cancel']);expect(s.node('Stop reading').disabled).toBe(true);expect(s.node('Pause reading').disabled).toBe(true);expect(s.commit).not.toHaveBeenCalled();expect(s.build).not.toHaveBeenCalled();expect(s.photos).not.toHaveBeenCalled();expect(JSON.stringify(s.source)).toBe(before);
+  for(let i=0;i<10;i++){events.start();events.pause?.();events.error('stale');}expect(port.calls).toEqual(['speak','pause','cancel']);expect(vi.getTimerCount()).toBe(1);vi.advanceTimersByTime(3000);expect(vi.getTimerCount()).toBe(0);expect(s.commit).not.toHaveBeenCalled();s.screen.hide();expect(port.watchers.size).toBe(0);
+ }finally{vi.useRealTimers();}
+});
+it('delayed page Pause keeps Stop usable, preserves editor selection, and cancels before page navigation',()=>{
+ vi.useFakeTimers();try{
+  const port=new Speech();port.pause=()=>{port.calls.push('pause');};const s=setup(undefined,port);choose(s);const editor=s.node('Book page');editor.focus();editor.setSelectionRange(1,5,'backward');read(s);const pause=s.node('Pause reading');pause.focus();pause.click();expect(pause.disabled).toBe(true);expect(doc.activeElement).toBe(editor);expect([editor.selectionStart,editor.selectionEnd,editor.selectionDirection]).toEqual([1,5,'backward']);expect(s.node('Stop reading').disabled).toBe(false);
+  s.node('Next page').click();expect(port.calls).toEqual(['speak','pause','cancel']);expect(s.node('Book page').value).toBe('Hidden page');expect(s.node('Read page text').disabled).toBe(true);port.flags.paused=true;vi.advanceTimersByTime(50);expect(port.calls.at(-1)).toBe('resume');vi.advanceTimersByTime(50);
+  // Reopening is visual only; the old page is never replayed by cleanup.
+  s.screen.hide();s.screen.show(s.source);expect(port.rows).toHaveLength(1);expect(s.node('Read page text').disabled).toBe(false);expect(s.commit).not.toHaveBeenCalled();s.screen.hide();
+ }finally{vi.useRealTimers();}
+});
+it('a new Book model sees the same unresolved page coordinator and reload instruction, with no recovery control',()=>{
+ vi.useFakeTimers();try{
+  const port=new Speech();port.pause=()=>{port.calls.push('pause');};const s=setup(undefined,port);choose(s);read(s);s.node('Pause reading').click();s.screen.hide();vi.advanceTimersByTime(3000);s.screen.show(s.source);
+  expect(s.node('Read page text').disabled).toBe(true);expect(walk(s.root).some(cell=>cell.textContent.includes('Reload the page before trying read aloud again.'))).toBe(true);expect(walk(s.root).some(cell=>cell.textContent==='Recover speech')).toBe(false);expect(port.calls).toEqual(['speak','pause','cancel']);expect(port.watchers.size).toBe(1);expect(s.commit).not.toHaveBeenCalled();s.screen.hide();expect(port.watchers.size).toBe(0);expect(vi.getTimerCount()).toBe(0);
+ }finally{vi.useRealTimers();}
+});

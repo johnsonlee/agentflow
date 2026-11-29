@@ -38,3 +38,15 @@ it('refuses a reentrant second default adapter client before native pending beco
  first=new ChatSpeech(firstPort,preference,()=>{if(first?.state.phase==='starting'){expect(synthesis.pending).toBe(false);second.start([{text:'second must not dispatch'}]);}});
  first.start([{text:'first'}]);expect(synthesis.sent.map(value=>value.text)).toEqual(['first']);expect(second.state.message).toContain('already in use');second.dispose();expect(synthesis.pending).toBe(true);first.dispose();expect(synthesis.pending).toBe(false);
 });
+
+it('wires and releases exact utterance pause/resume listeners without synthesizing acknowledgements',()=>{
+ const synthesis=setup(),port=browserChatSpeech()!,callbacks={start:vi.fn(),end:vi.fn(),error:vi.fn(),pause:vi.fn(),resume:vi.fn()};
+ const release=port.speak('text',port.voices()[0].key,1,callbacks),utterance=synthesis.sent[0];
+ port.pause();port.resume();expect(callbacks.pause).not.toHaveBeenCalled();expect(callbacks.resume).not.toHaveBeenCalled();
+ utterance.dispatchEvent(new Event('pause'));utterance.dispatchEvent(new Event('resume'));expect(callbacks.pause).toHaveBeenCalledOnce();expect(callbacks.resume).toHaveBeenCalledOnce();release();release();
+ for(const type of ['start','end','pause','resume'])utterance.dispatchEvent(new Event(type));expect(callbacks.start).not.toHaveBeenCalled();expect(callbacks.end).not.toHaveBeenCalled();expect(callbacks.pause).toHaveBeenCalledOnce();expect(callbacks.resume).toHaveBeenCalledOnce();
+});
+it('removes all five listeners when native speak throws synchronously and keeps the shared default identity',()=>{
+ const synthesis=setup(),port=browserChatSpeech()!,callbacks={start:vi.fn(),end:vi.fn(),error:vi.fn(),pause:vi.fn(),resume:vi.fn()};synthesis.speak=()=>{throw new Error('speak refused');};
+ expect(()=>port.speak('text',port.voices()[0].key,1,callbacks)).toThrow('speak refused');for(const type of ['start','end','pause','resume'])Utterance.all[0].dispatchEvent(new Event(type));for(const listener of Object.values(callbacks))expect(listener).not.toHaveBeenCalled();expect(browserChatSpeech()).toBe(port);
+});

@@ -66,3 +66,34 @@ quality or compatibility with assistive technology. Do not infer screen-reader
 presence or suppress the existing live region. No extra physical-phone/CUA or
 performance acceptance condition is introduced. Native Education version, graphics,
 rights, full-scope parity and independent post-PR checks remain outstanding.
+
+## Bounded asynchronous controls
+
+Pause and Resume send one command per explicit action. A positive same-stack flag
+can acknowledge synchronous ports; a false flag means **Pausing** or **Resuming**,
+not immediate failure. The model observes public queue flags with optional utterance
+pause/resume event wakeups, bounded by 1500 ms, 32 reads and a 50 ms scheduling
+interval. These are application policies, not native processing deadlines. Duplicate
+Pause/Resume is disabled while pending; Stop stays usable for the active request.
+
+Stop invalidates the active request and transfers only its exact lease to cleanup.
+Cancel does not clear native pause. Cleanup observes for at most 2000 ms/42 reads,
+and may resume once only when this app's own pause was observed and the native
+queue is empty/non-speaking. An already outstanding Resume is not repeated. A
+never-observed Pause cannot be declared complete from an empty/unpaused snapshot.
+Cleanup is distinct from active reading; repeated Stop is a true no-op. Other open
+Chat/Book views receive coordinator status changes, but never start automatically.
+
+At an unresolved endpoint, all observation timers and utterance listeners detach.
+Only a minimal coordinator record remains, with no text, DOM or model callback.
+The status says: “Speech controls did not settle. Reload the page before trying read
+aloud again.” There is no recovery button, automatic retry or further native command.
+This instruction does not prove that OS or unrelated speech was cleared by reload.
+Safe acknowledged Stop/start remains available normally. Cleanup errors stay visible;
+a confirmed quiet state with no outstanding own command can release its exact lease
+even if cancel or listener disposal threw. No old attempt may affect a new lease.
+
+Model/DOM fixtures use a scheduler seam or test timers only; they do not replace
+native or Game clocks and do not prove audible output, native event timing or
+universal isolation from external users of the global speech queue. Execution status
+continues to belong to dated, revision-bound evidence, never this protocol text.

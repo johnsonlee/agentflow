@@ -26,8 +26,9 @@ function createBrowserChatSpeech():ChatSpeechPort|null {
       const utterance=new SpeechSynthesisUtterance(text);
       utterance.voice=voice;utterance.lang=voice.lang;utterance.rate=rate;
       const start=()=>callbacks.start(),end=()=>callbacks.end(),error=(event:SpeechSynthesisErrorEvent)=>callbacks.error(event.error);
-      const release=()=>{utterance.removeEventListener('start',start);utterance.removeEventListener('end',end);utterance.removeEventListener('error',error);};
-      utterance.addEventListener('start',start);utterance.addEventListener('end',end);utterance.addEventListener('error',error);
+      const pause=()=>callbacks.pause?.(),resume=()=>callbacks.resume?.();
+      const release=()=>{utterance.removeEventListener('pause',pause);utterance.removeEventListener('resume',resume);utterance.removeEventListener('start',start);utterance.removeEventListener('end',end);utterance.removeEventListener('error',error);};
+      utterance.addEventListener('pause',pause);utterance.addEventListener('resume',resume);utterance.addEventListener('start',start);utterance.addEventListener('end',end);utterance.addEventListener('error',error);
       try{synthesis.speak(utterance);}catch(error){release();throw error;}
       // The returned closure retains the utterance until the owner releases it.
       return release;

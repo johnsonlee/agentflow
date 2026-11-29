@@ -50,7 +50,7 @@ export class ChatReadAloud {
   }
   private synchronize():void {
     if(this.disposed)return;const valid=this.contextCurrent();if(this.disposed)return;
-    if(!valid&&this.model.state.owned){this.model.stop();return;}this.render(valid);
+    if(!valid&&this.model.state.active)this.model.stop();if(!this.disposed)this.render(valid);
   }
   private listen(target:EventTarget,type:string,listener:()=>void):void {
     target.addEventListener(type,listener);this.removeListeners.push(()=>target.removeEventListener(type,listener));
@@ -77,8 +77,8 @@ export class ChatReadAloud {
     const matched=state.voices.some(voice=>voice.key===state.voice);
     this.voice.value=matched?state.voice??'':'';this.rate.value=String(state.rate);
     this.pause.textContent=state.phase==='paused'?'Resume reading':'Pause reading';
-    this.disable(this.read,!valid||state.owned||!matched,valid);this.disable(this.pause,!valid||!state.owned,valid);this.disable(this.stopButton,!state.owned,valid);
-    this.disable(this.voice,!valid||state.owned||!state.voices.length,valid);this.disable(this.rate,!valid||state.owned,valid);
+    this.disable(this.read,!valid||state.blocked||!matched,valid);this.disable(this.pause,!valid||!state.active||state.controlPending,valid);this.disable(this.stopButton,!state.active,valid);
+    this.disable(this.voice,!valid||state.blocked||!state.voices.length,valid);this.disable(this.rate,!valid||state.blocked,valid);
     this.status.textContent=[valid?state.message:'This book page is unavailable for reading. Close and reopen it.',this.preferenceStatus].filter(Boolean).join(' ');
   }
   refresh():void {if(!this.disposed){this.model.refresh();this.synchronize();}}
