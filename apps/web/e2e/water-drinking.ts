@@ -1,3 +1,4 @@
+import {withSelectionOracle} from './use-owner-oracles';
 import { nativePageWorldTap } from './native-world-tap';
 import fs from "node:fs/promises";
 import { expect, type Locator, type Page, type TestInfo } from "@playwright/test";
@@ -59,15 +60,19 @@ export async function waterDrinkingRoute(page: Page, info: TestInfo, mobile: boo
     stage = "actual-fill"; await select(0); await lookAtCell(page, water.x, water.y, water.z); await use(); await expect.poll(counts).toEqual({ empty: 2, water: 1 }); await select(1);
     stage = "release-cancels"; await holdUntil(() => waitProgress(.55)); expect(await elapsed()).toBeNull(); expect(await counts()).toEqual({ empty: 2, water: 1 }); await record("actual-release-cancelled-partial");
     stage = "held-selection-cancels";
-    try {
-      await down(); await waitProgress(.45);
-      if (mobile) { await tapWithViewHeld(page.locator('.hotbar [data-slot="3"]'), 119); await tapWithViewHeld(page.locator('.hotbar [data-slot="1"]'), 120); }
-      else {
-        await page.keyboard.press("Digit4"); await page.waitForFunction(() => window.__craft.game!.inventory.selected === 3);
-        await page.keyboard.press("Digit2"); await page.waitForFunction(() => window.__craft.game!.inventory.selected === 1);
-      }
-      expect(await page.evaluate(() => window.__craft.game!.inventory.selected)).toBe(1); expect(await elapsed() ?? 0).toBeLessThan(.45); expect(await counts()).toEqual({ empty: 2, water: 1 });
-    } finally { await up(); }
+    const cancellationOracle = await withSelectionOracle(page, mobile, async oracle => {
+      try {
+        await down(); await waitProgress(.45);
+        if (mobile) { await tapWithViewHeld(page.locator('.hotbar [data-slot="3"]'), 119); await oracle.away(); await tapWithViewHeld(page.locator('.hotbar [data-slot="1"]'), 120); }
+        else {
+          await page.keyboard.press("Digit4"); await page.waitForFunction(() => window.__craft.game!.inventory.selected === 3);
+          await oracle.away();
+          await page.keyboard.press("Digit2"); await page.waitForFunction(() => window.__craft.game!.inventory.selected === 1);
+        }
+        expect(await page.evaluate(() => window.__craft.game!.inventory.selected)).toBe(1); await oracle.returned(); expect(await counts()).toEqual({ empty: 2, water: 1 });
+      } finally { await up(); }
+    });
+    observations.push({stage,label:"exact-selection-cancellation-boundary",value:cancellationOracle});
     if (mobile) {
       stage = "unrelated-joystick-release";
       // Geometry is resolved before the timed hold. No locator round trip spends its remaining budget.
