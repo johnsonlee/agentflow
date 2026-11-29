@@ -77,7 +77,7 @@ it('rejects dynamic repeat overflow/previousless16/HLITreserved and stored compl
       out.symbol(token, codeLengths); out.bits(token === 16 ? 0 : token === 17 ? 7 : 127, token === 16 ? 2 : token === 17 ? 3 : 7);
     }); expect(() => inspectTextureZlibStructure(wrap(w, Uint8Array.of(0)), 1)).toThrow();
   }
-  const reserved = new Writer(); reserved.bits(1, 1); reserved.bits(2, 2); reserved.bits(30, 5); expect(() => inspectTextureZlibStructure(wrap(reserved, Uint8Array.of(0)), 1)).toThrow(/HLIT/);
+  const reserved = new Writer(); reserved.bits(1, 1); reserved.bits(2, 2); reserved.bits(30, 5); reserved.bits(0, 5); reserved.bits(0, 4); expect(() => inspectTextureZlibStructure(wrap(reserved, Uint8Array.of(0)), 1)).toThrow(/HLIT/);
   const w = new Writer(); stored(w, Uint8Array.of(1, 2), true); const good = wrap(w, Uint8Array.of(1, 2)); const corrupt = good.slice(); corrupt[5] ^= 1; expect(() => inspectTextureZlibStructure(corrupt, 2)).toThrow(/NLEN/); expect(() => inspectTextureZlibStructure(good, 1)).toThrow(); expect(() => inspectTextureZlibStructure(good.slice(0, -1), 2)).toThrow();
 });
 it('rejects CRC-correct PNG concatenation before any native constructor; no pixel mock success', async () => {
