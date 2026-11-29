@@ -1,7 +1,7 @@
 import { inspectRecyclingEquipment } from "../ownership/metal-recycling";
 export interface RecyclingOwnershipIssue { path: string; reason: string }
 
-/** Only known owner locations and count/wear and concrete own enchantments on the supported18 gear identities.
+/** Only known owner locations and count/wear and concrete own enchantments on the supported19 gear identities.
  * Other legacy fields and metadata policies are unchanged; the original raw JSON is the backup owner.
  */
 export function diagnoseRawRecyclingOwnership(raw: unknown): RecyclingOwnershipIssue[] {

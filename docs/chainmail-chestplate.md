@@ -13,9 +13,20 @@ existing application melee/Blaze protection and wear, final-hit protection befor
 breakage, and the unchanged fall/starvation/void/fire/lava bypass policy.
 
 The item appears through the existing Creative inventory and can be carried in
-strictly imported Survival saves. No crafting recipe, loot/trade probability,
-recycling/reduction recipe, anvil repair, enchantment, dye/trim, other Chainmail
-piece or worn-player mesh is invented. Those remain original-scope gaps.
+strictly imported Survival saves. Furnace recycling now maps this existing item to
+an ordinary Iron Nugget through the shared recycling ownership policy. The retained
+official MacOS Minecraft Education1.26.33.0 installer snapshot contains
+`behavior_packs/vanilla/recipes/furnace_chainmail_chestplate.json` (291 bytes,
+SHA256 `6a6dc528b390e6a1cdb70fd7260bd7580eae2bde34cfebd5633782c6f66c032b`)
+and the `vanilla_1.20.10/recipes/` counterpart (377 bytes,
+SHA256 `d1834dd32fbe081967f2f38b7f25fc11dd3b283ecbc4690969c5b144f1461353`).
+Both declare Chainmail Chestplate input, Iron Nugget output and Furnace/Blast
+Furnace tags. No native count, timing, XP or active-pack execution is inferred;
+one plain output and the unchanged Furnace clock/fuel remain application policy.
+This increment adds no Blast Furnace. No native assets are distributed.
+No crafting recipe, Material Reducer conversion, loot/trade probability, anvil
+repair, enchantment, dye/trim, other Chainmail piece or worn-player mesh is added.
+The other three pieces remain pending numeric calibration.
 
 Equipment/cursor/bag exchange, full-capacity refusal, inventory leases, worn stack
 metadata, death/keep-inventory transfer, Chest/ground/Agent carrying and save/cold

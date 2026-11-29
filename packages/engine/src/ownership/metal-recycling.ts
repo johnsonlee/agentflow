@@ -14,7 +14,7 @@ export function hasUnsupportedRecyclingEnchantments(raw: unknown): boolean {
   } catch { return true; }
 }
 
-/** Strict only for the18 newly recyclable existing identities; other item policies are unchanged. */
+/** Strict only for the19 supported recyclable existing identities; other item policies are unchanged. */
 export function inspectRecyclingEquipment(raw: unknown, bulk = false): {kind:"none"|"valid"}|{kind:"invalid";reason:string} {
   if (!raw || typeof raw !== "object") return {kind:"none"};
   try {

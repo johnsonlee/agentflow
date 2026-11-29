@@ -1,14 +1,14 @@
 import {expect,it} from 'vitest';
 import {readFileSync} from 'node:fs';
-import {METAL_RECYCLING_RECIPES,reduceMaterial,readChestStack,ITEMS,BLOCKS,RECIPES,Inventory,SingleChest,World,WorldDrops,armorOf,armorPoints,applyArmorDamage,durabilityOf,stackId,blockId,isKnownId,isBlockNamespace,parseSave,serializeSave,inspectWorldSaveImport,createAgent,giveAgent,captureDimensionWorld,replaceDimensionWorld,reserveInventoryMutation,PlayerDeathTransfer,type ItemStack,type SaveData,type PlayerDeathState} from '../src';
+import {METAL_RECYCLING_RECIPES,smeltResult,reduceMaterial,readChestStack,ITEMS,BLOCKS,RECIPES,Inventory,SingleChest,World,WorldDrops,armorOf,armorPoints,applyArmorDamage,durabilityOf,stackId,blockId,isKnownId,isBlockNamespace,parseSave,serializeSave,inspectWorldSaveImport,createAgent,giveAgent,captureDimensionWorld,replaceDimensionWorld,reserveInventoryMutation,PlayerDeathTransfer,type ItemStack,type SaveData,type PlayerDeathState} from '../src';
 const base=JSON.parse(readFileSync(new URL('./fixtures/chainmail-base-590.json',import.meta.url),'utf8'));
 const piece=(damage=0):ItemStack=>({id:stackId('chainmail_chestplate'),count:1,...(damage?{damage}:{})});
-it('appends one surveyed item after all606 exact specs with no block/recipe/recycling identity alias',()=>{
+it('appends one surveyed item after all606 exact specs with no block/crafting identity alias and one explicit Furnace recycling mapping',()=>{
  expect(ITEMS.slice(0,606)).toEqual(base.items);expect(BLOCKS.map(({id,name})=>({id,name}))).toEqual(base.blocks);expect(ITEMS).toHaveLength(607);
  expect(piece()).toEqual({id:862,count:1});expect(isKnownId(862)).toBe(true);expect(isBlockNamespace(862)).toBe(false);
  expect(armorOf(862)).toEqual({slot:'chest',material:'chainmail',points:5,durability:240});expect(durabilityOf(862)).toBe(240);
  expect(ITEMS.filter(item=>item.armor)).toHaveLength(17);expect(ITEMS.filter(item=>item.name.startsWith('chainmail_')).map(item=>item.name)).toEqual(['chainmail_chestplate']);
- expect(RECIPES.filter(recipe=>recipe.result[0].startsWith('chainmail_'))).toEqual([]);expect(METAL_RECYCLING_RECIPES.chainmail_chestplate).toBeUndefined();expect(reduceMaterial(862)).toBeNull();
+ expect(RECIPES.filter(recipe=>recipe.result[0].startsWith('chainmail_'))).toEqual([]);expect(METAL_RECYCLING_RECIPES.chainmail_chestplate).toBe("iron_nugget");expect(smeltResult(862)).toBe(856);expect(reduceMaterial(862)).toBeNull();
 });
 it('reuses atomic worn swaps/fullbag refusal and the existing inventory lease without owner loss',()=>{
  const inv=new Inventory();const old={id:stackId('iron_chestplate'),count:1,damage:19};inv.swapEquipment('chest',old);
