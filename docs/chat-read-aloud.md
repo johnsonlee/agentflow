@@ -52,9 +52,11 @@ Primary API references observed 2026-11-29:
 
 ## Verification still required
 
-This draft's model/DOM/adapter fixtures are not executed and do not synthesize audio.
-Different source/model review must precede Root's scheduled checks. Existing chat
-transcript/text-size/recovery/Game/Hud tests remain unchanged and must also pass.
+Model/DOM/adapter fixtures exercise a port boundary and do not synthesize audio.
+Execution status belongs to dated, source-bound proof files; this document is a
+verification protocol, not a snapshot of which revision has run. Different source/model
+review precedes Root's scheduled checks. Existing chat transcript/text-size/recovery/
+Game/Hud assertions must be preserved and checked with the affected source revision.
 Fresh final-source browser evidence must cover desktop, portrait and landscape,
 keyboard/touch focus/scroll, no-command leakage, cold preferences, cleanup and actual
 available/unavailable/error paths. Capture real browser/OS/voice identity and actual

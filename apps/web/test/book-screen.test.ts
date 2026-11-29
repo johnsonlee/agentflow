@@ -32,6 +32,8 @@ class NodeCell{
  setSelectionRange(start:number,end:number,direction:EditorDirection='none'):void{if(this.selectionStart===null)throw new DOMException('Not a text editor','InvalidStateError');const last=Math.min(end>>>0,this.value.length);this.selectionStart=Math.min(start>>>0,last);this.selectionEnd=last;this.selectionDirection=direction;}
  // No layout engine: track focus/options and scroll state without claiming native scroll/viewport behavior.
  focus(options:{preventScroll?:boolean}={}):void{if(this.disabled)return;this.owner.activeElement=this;this.lastFocusOptions={...options};}
+ remove():void{this.detach(this);}
+ removeEventListener(k:string,f:Function):void{this.listeners[k]=(this.listeners[k]??[]).filter(listener=>listener!==f);}
  addEventListener(k:string,f:Function){(this.listeners[k]??=[]).push(f);}click(){if(!this.disabled)for(const f of this.listeners.click??[])f({});}
 }
 

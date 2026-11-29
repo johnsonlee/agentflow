@@ -84,7 +84,7 @@ test.describe("PC browser", () => {
     expect(selected).toBe(await page.evaluate(() => window.__craft.blockId("allow")));
 
     await page.keyboard.press("Slash");
-    await expect(page.getByLabel("Chat")).toBeFocused();
+    await expect(page.getByRole("textbox", { name: "Chat", exact: true })).toBeFocused();
     await page.keyboard.type("time set midnight");
     await page.keyboard.press("Enter");
     await expect.poll(() => page.evaluate(() => window.__craft.game!.timeOfDay)).toBeCloseTo(0.75, 2);

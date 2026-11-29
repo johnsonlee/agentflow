@@ -1,6 +1,9 @@
-import {ChatSpeech,CHAT_SPEECH_RATES,readChatSpeechPreference,writeChatSpeechPreference,type ChatSpeechPort} from './chat-speech';
+import {ChatSpeech,CHAT_SPEECH_RATES,readChatSpeechPreference,writeChatSpeechPreference,BOOK_SPEECH_KEY,type ChatSpeechPort,type ChatSpeechPreference} from './chat-speech';
 import type {ChatStorage} from './chat-text-size';
-import type {RecentChatSnapshot} from './recent-chat';
+
+export interface BookReadAloudContext {
+  kind:'book-page';current():boolean;focus():void;preference:ChatSpeechPreference;onPreference(value:ChatSpeechPreference):void;
+}
 
 /** View-only addition to the existing reader. Never dispatches chat or touches a world. */
 export class ChatReadAloud {
@@ -17,11 +20,11 @@ export class ChatReadAloud {
   private readonly model:ChatSpeech;
   private readonly removeListeners:Array<()=>void>=[];
   private disposed=false;
-  constructor(container:HTMLElement,private readonly open:()=>boolean,private readonly messages:()=>RecentChatSnapshot,
-    private readonly reader:HTMLElement,private readonly storage:ChatStorage,port:ChatSpeechPort|null) {
+  constructor(container:HTMLElement,private readonly open:()=>boolean,private readonly messages:()=>readonly {readonly text:string}[],
+    private readonly reader:HTMLElement,private readonly storage:ChatStorage,port:ChatSpeechPort|null,private readonly context?:BookReadAloudContext) {
     this.root.className='chat-read-aloud';
     this.root.setAttribute('role','group');this.root.setAttribute('aria-label','Read aloud controls');
-    for(const [button,text]of [[this.read,'Read aloud'],[this.pause,'Pause reading'],[this.stopButton,'Stop reading']]as const){button.type='button';button.textContent=text;}
+    for(const [button,text]of [[this.read,context?'Read page text':'Read aloud'],[this.pause,'Pause reading'],[this.stopButton,'Stop reading']]as const){button.type='button';button.textContent=text;}
     this.voice.setAttribute('aria-label','Local reading voice');this.rate.setAttribute('aria-label','Reading speed');
     const voiceLabel=document.createElement('label');voiceLabel.textContent='Voice ';voiceLabel.appendChild(this.voice);
     const rateLabel=document.createElement('label');rateLabel.textContent='Speed ';
@@ -30,29 +33,38 @@ export class ChatReadAloud {
     this.status.className='chat-read-aloud-status';this.status.setAttribute('role','status');this.status.setAttribute('aria-live','polite');
     this.root.append(this.read,this.pause,this.stopButton,voiceLabel,rateLabel,this.status);container.appendChild(this.root);
     let ready=false;
-    this.model=new ChatSpeech(port,readChatSpeechPreference(storage),()=>{if(ready)this.render();});ready=true;
-    const usable=()=>!this.disposed&&this.open()&&document.visibilityState!=='hidden';
-    this.listen(this.read,'click',()=>{if(usable()){this.preferenceStatus='';this.model.start(this.messages());}});
+    this.model=new ChatSpeech(port,context?.preference??readChatSpeechPreference(storage),()=>{if(ready)this.synchronize();},context?.kind??'chat');ready=true;
+    const usable=()=>{const valid=!this.disposed&&this.open()&&document.visibilityState!=='hidden'&&this.contextCurrent();if(!valid&&!this.disposed){this.model.stop();this.synchronize();}return valid&&!this.disposed;};
+    this.listen(this.read,'click',()=>{if(usable()){this.preferenceStatus='';const snapshot=this.messages();if(usable())this.model.start(snapshot);}});
     this.listen(this.pause,'click',()=>{if(usable())this.model.togglePause();});
     this.listen(this.stopButton,'click',()=>{if(usable())this.stop();});
     this.listen(this.voice,'change',()=>{if(!usable())return;if(this.model.selectVoice(this.voice.value))this.persist();else this.render();});
     this.listen(this.rate,'change',()=>{if(!usable())return;if(this.model.selectRate(Number(this.rate.value)))this.persist();else this.render();});
     // No speech-capable backend means no document API requirement for old inert fixtures.
     if(port){this.listen(document,'visibilitychange',()=>{if(document.visibilityState==='hidden')this.stop();});this.listen(window,'pagehide',()=>this.stop());}
-    this.render();
+    this.synchronize();
+  }
+  private contextCurrent():boolean {
+    if(this.disposed)return false;
+    try{return !this.context||this.context.current()===true;}catch{return false;}
+  }
+  private synchronize():void {
+    if(this.disposed)return;const valid=this.contextCurrent();if(this.disposed)return;
+    if(!valid&&this.model.state.owned){this.model.stop();return;}this.render(valid);
   }
   private listen(target:EventTarget,type:string,listener:()=>void):void {
     target.addEventListener(type,listener);this.removeListeners.push(()=>target.removeEventListener(type,listener));
   }
   private persist():void {
-    this.preferenceStatus=writeChatSpeechPreference(this.storage,this.model.preference)?'Preference saved.':'Applied for this session. Preference could not be saved.';
-    this.render();
+    this.preferenceStatus=writeChatSpeechPreference(this.storage,this.model.preference,this.context?BOOK_SPEECH_KEY:undefined)?'Preference saved.':'Applied for this session. Preference could not be saved.';
+    this.context?.onPreference(this.model.preference);this.synchronize();
   }
-  private disable(control:HTMLButtonElement|HTMLSelectElement,disabled:boolean):void {
-    if(disabled&&this.open()&&document.activeElement===control)this.reader.focus();
-    control.disabled=disabled;
+  private disable(control:HTMLButtonElement|HTMLSelectElement,disabled:boolean,valid=true):void {
+    if(this.disposed)return;
+    if(disabled&&valid&&this.open()&&document.activeElement===control){if(this.context)this.context.focus();else this.reader.focus();}
+    if(!this.disposed)control.disabled=disabled;
   }
-  private render():void {
+  private render(valid=true):void {
     if(this.disposed)return;
     const state=this.model.state,keys=JSON.stringify(state.voices);
     if(keys!==this.voiceKeys){
@@ -65,11 +77,11 @@ export class ChatReadAloud {
     const matched=state.voices.some(voice=>voice.key===state.voice);
     this.voice.value=matched?state.voice??'':'';this.rate.value=String(state.rate);
     this.pause.textContent=state.phase==='paused'?'Resume reading':'Pause reading';
-    this.disable(this.read,state.owned||!matched);this.disable(this.pause,!state.owned);this.disable(this.stopButton,!state.owned);
-    this.disable(this.voice,state.owned||!state.voices.length);this.disable(this.rate,state.owned);
-    this.status.textContent=[state.message,this.preferenceStatus].filter(Boolean).join(' ');
+    this.disable(this.read,!valid||state.owned||!matched,valid);this.disable(this.pause,!valid||!state.owned,valid);this.disable(this.stopButton,!state.owned,valid);
+    this.disable(this.voice,!valid||state.owned||!state.voices.length,valid);this.disable(this.rate,!valid||state.owned,valid);
+    this.status.textContent=[valid?state.message:'This book page is unavailable for reading. Close and reopen it.',this.preferenceStatus].filter(Boolean).join(' ');
   }
-  refresh():void {if(!this.disposed)this.model.refresh();}
+  refresh():void {if(!this.disposed){this.model.refresh();this.synchronize();}}
   stop():void {if(!this.disposed)this.model.stop();}
   dispose():void {
     if(this.disposed)return;this.disposed=true;

@@ -126,3 +126,12 @@ it('holds the exact old lease during cancel and never cancels a rejected differe
  other.start([{text:'new owner after cleanup'}]);expect(p.rows[1].text).toBe('new owner after cleanup');expect(other.state.owned).toBe(true);owner.dispose();expect(p.calls).toEqual(['speak','old cancel','speak']);
  p.cancel=()=>{p.calls.push('cleanup new owner');p.flags={pending:false,speaking:false,paused:false};};other.dispose();
 });
+
+it('keeps chat defaults while book context accepts exactly one bounded page and has its own wording',()=>{
+ const p=new Speech(),book=new ChatSpeech(p,pref(),vi.fn(),'book-page');book.start([{text:'x'.repeat(257)}]);book.start([{text:'one'},{text:'two'}]);expect(p.rows).toEqual([]);book.start([]);expect(book.state.message).toBe('No page text to read.');book.start([{text:'x'.repeat(256)}]);p.begin();expect(book.state.message).toBe('Reading current page text.');book.dispose();
+ const chat=new ChatSpeech(p,pref(),vi.fn());chat.start([{text:'x'.repeat(257)}]);expect(p.rows.at(-1)?.text.length).toBe(257);chat.dispose();
+});
+it('book UI preferences use a separate key while the original chat key and schema stay unchanged',()=>{
+ const data=new Map<string,string>(),storage=()=>({getItem:(key:string)=>data.get(key)??null,setItem:(key:string,value:string)=>{data.set(key,value);}});
+ const key='craft.ui.book-read-aloud.v1';expect(writeChatSpeechPreference(storage,{version:1,rate:1.25,voice:'book'},key)).toBe(true);expect(readChatSpeechPreference(storage)).toEqual({version:1,rate:1,voice:null});expect(readChatSpeechPreference(storage,key)).toEqual({version:1,rate:1.25,voice:'book'});expect([...data.keys()]).toEqual([key]);
+});

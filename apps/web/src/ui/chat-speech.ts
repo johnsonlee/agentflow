@@ -1,3 +1,4 @@
+import {BOOK_PAGE_CHARS} from '@craft/engine';
 import type {ChatStorage} from './chat-text-size';
 
 /** UI app policies, not native Education speed/voice calibration. */
@@ -14,6 +15,9 @@ export interface ChatSpeechPort {
   subscribeVoices(listener:()=>void):()=>void;
 }
 export const CHAT_SPEECH_KEY='craft.ui.chat-read-aloud.v1';
+export const BOOK_SPEECH_KEY='craft.ui.book-read-aloud.v1';
+export type SpeechPreferenceKey=typeof CHAT_SPEECH_KEY|typeof BOOK_SPEECH_KEY;
+export type SpeechTextContext='chat'|'book-page';
 export interface ChatSpeechPreference {version:1;rate:ChatSpeechRate;voice:string|null}
 const defaultPreference=():ChatSpeechPreference=>({version:1,rate:1,voice:null});
 export function isChatSpeechRate(value:unknown):value is ChatSpeechRate {
@@ -28,12 +32,12 @@ function validPreference(value:unknown):value is ChatSpeechPreference {
   const version:unknown=descriptors.version.value,rate:unknown=descriptors.rate.value,voice:unknown=descriptors.voice.value;
   return version===1&&isChatSpeechRate(rate)&&(voice===null||(typeof voice==='string'&&voice.length>0&&voice.length<=2048));
 }
-export function readChatSpeechPreference(storage:ChatStorage):ChatSpeechPreference {
-  try{const raw=storage().getItem(CHAT_SPEECH_KEY);if(raw===null)return defaultPreference();const value:unknown=JSON.parse(raw);return validPreference(value)?{version:1,rate:value.rate,voice:value.voice}:defaultPreference();}catch{return defaultPreference();}
+export function readChatSpeechPreference(storage:ChatStorage,key:SpeechPreferenceKey=CHAT_SPEECH_KEY):ChatSpeechPreference {
+  try{const raw=storage().getItem(key);if(raw===null)return defaultPreference();const value:unknown=JSON.parse(raw);return validPreference(value)?{version:1,rate:value.rate,voice:value.voice}:defaultPreference();}catch{return defaultPreference();}
 }
-export function writeChatSpeechPreference(storage:ChatStorage,value:unknown):boolean {
+export function writeChatSpeechPreference(storage:ChatStorage,value:unknown,key:SpeechPreferenceKey=CHAT_SPEECH_KEY):boolean {
   if(!validPreference(value))return false;
-  try{storage().setItem(CHAT_SPEECH_KEY,JSON.stringify(value));return true;}catch{return false;}
+  try{storage().setItem(key,JSON.stringify(value));return true;}catch{return false;}
 }
 /** One coordinator lease per actual browser port. Foreign code can still use the public
  * global API; it cannot be enumerated/owned by this app. No universal isolation claim. */
@@ -51,7 +55,7 @@ export class ChatSpeech {
   private speed:ChatSpeechRate;
   private currentPhase:ChatSpeechPhase='idle';
   private message='Choose a local voice, then Read aloud.';
-  constructor(private readonly port:ChatSpeechPort|null,preference:ChatSpeechPreference,private readonly changed:()=>void) {
+  constructor(private readonly port:ChatSpeechPort|null,preference:ChatSpeechPreference,private readonly changed:()=>void,private readonly context:SpeechTextContext='chat') {
     this.selected=preference.voice;this.speed=preference.rate;
     this.unsubscribe=port?.subscribeVoices(()=>this.refresh())??(()=>{});
     this.refresh();
@@ -77,12 +81,12 @@ export class ChatSpeech {
       if(this.disposed||this.generation!==generation||this.session)return;
     }
     if(!this.port||!this.available.length)this.report('unavailable','Read aloud is unavailable: no local voice is available.');
-    else if(!this.session)this.report('idle',this.available.some(voice=>voice.key===this.selected)?'Ready to read recent chat.':'Choose a local voice, then Read aloud.');
+    else if(!this.session)this.report('idle',this.available.some(voice=>voice.key===this.selected)?this.context==='book-page'?'Ready to read this page.':'Ready to read recent chat.':'Choose a local voice, then Read aloud.');
     else this.emit();
   }
   selectVoice(key:string):boolean {
     if(this.disposed||this.session||!this.available.some(voice=>voice.key===key))return false;
-    this.selected=key;this.report('idle','Ready to read recent chat.');return true;
+    this.selected=key;this.report('idle',this.context==='book-page'?'Ready to read this page.':'Ready to read recent chat.');return true;
   }
   selectRate(rate:unknown):boolean {
     if(this.disposed||this.session||!isChatSpeechRate(rate))return false;
@@ -105,11 +109,11 @@ export class ChatSpeech {
       this.refresh();if(!active()||this.session)return;
       const port=this.port,selected=this.selected;
       if(!port||selected===null||!this.available.some(voice=>voice.key===selected)){this.report('unavailable','Choose an available local voice to read aloud.');return;}
-      if(messages.length>8){this.report('error','Only the current last eight messages can be read.');return;}
+      if(messages.length>(this.context==='book-page'?1:8)){this.report('error',this.context==='book-page'?'Only the current page text can be read.':'Only the current last eight messages can be read.');return;}
       const text=messages.map(message=>message.text).join('\n');
       if(!active()||this.session)return;
-      if(!text.trim()){this.report('idle','No recent chat to read.');return;}
-      if(text.length>8192){this.report('error','Recent chat is too long to read aloud. The visual reader is unchanged.');return;}
+      if(!text.trim()){this.report('idle',this.context==='book-page'?'No page text to read.':'No recent chat to read.');return;}
+      if(text.length>(this.context==='book-page'?BOOK_PAGE_CHARS:8192)){this.report('error',this.context==='book-page'?'This page text is too long to read aloud. Your book is unchanged.':'Recent chat is too long to read aloud. The visual reader is unchanged.');return;}
       const state=port.state();if(!active()||this.session)return;
       if(leases.has(port)||state.pending||state.speaking||state.paused){this.report('error','Speech is already in use. Stop it in its owning app before reading here.');return;}
       const acquired:Session={token:attempt,release:()=>{},pausedByUs:false,issued:false};session=acquired;
@@ -117,7 +121,7 @@ export class ChatSpeech {
       if(!this.current(acquired)){this.retire(acquired,false);return;}
       acquired.issued=true;
       const release=port.speak(text,selected,this.speed,{
-        start:()=>{if(this.current(acquired))this.report(acquired.pausedByUs?'paused':'speaking',acquired.pausedByUs?'Reading paused.':'Reading recent chat.');},
+        start:()=>{if(this.current(acquired))this.report(acquired.pausedByUs?'paused':'speaking',acquired.pausedByUs?'Reading paused.':this.context==='book-page'?'Reading current page text.':'Reading recent chat.');},
         end:()=>this.complete(acquired,'idle','Reading finished.'),
         error:code=>this.complete(acquired,'error',`Read aloud failed: ${code}.`)
       });
