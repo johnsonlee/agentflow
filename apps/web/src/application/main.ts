@@ -1,10 +1,12 @@
+import { TextureImportSession } from '../ui/textureImportSession';
+import { TextureImportQueue } from '../ui/textureImportQueue';
 import {showModelExport} from '../ui/modelExport';
 import {snapshotOriginalAtlas} from '@craft/textures';
 import {defaultModelBuilder,downloadBlob} from '../rendering/export/model-export-session';
 import { hasWorldBookPhotos, validateWorldBookImages } from "../persistence/bookImages";
 import {recoverCameraCapture,CAMERA_JOURNAL_KEY}from "../persistence/cameraCaptureJournal";
 import { tryBlockById, blockId, allAtlasTextureNames, parseSave, seedFromString, stackId, WORLD_HEIGHT, type PortalContactTicket, type GameMode, type SaveData } from "@craft/engine";
-import { buildAtlas, MAX_PACK_BYTES, parseLocalTexturePack, type ParsedLocalTexturePack, type TextureAtlas } from "@craft/textures";
+import { buildAtlas, encodeRgbaPng, MAX_TEXTURE_PNG_BYTES, preparePngTexturePack, textureInflateDiagnostics, type TexturePngProvenance, MAX_PACK_BYTES, parseLocalTexturePack, type ParsedLocalTexturePack, type TextureAtlas } from "@craft/textures";
 import { readLocalTexturePack, writeLocalTexturePack } from "../persistence/resourcePackStore";
 import { blockIcon } from "../ui/icons";
 import { Game, SAVE_KEY } from "./game";
@@ -21,6 +23,7 @@ let localPack: LocalPack | null = null;
 let packNotice = "";
 let resourceGeneration = 0;
 let resourceBusy = false;
+const textureImports = new TextureImportQueue();
 
 async function prepareLocalPack(bytes: Uint8Array<ArrayBuffer>): Promise<LocalPack> {
   const pack = await parseLocalTexturePack(bytes, textureKeys);
@@ -123,7 +126,8 @@ function showResourcePacks(message = ""): void {
   leaveImport();
   if (game || resourceBusy) return;
   const generation = ++resourceGeneration;
-  let candidate: LocalPack | null = null;
+  interface PngChoice { key: string; name: string; pngSha256: string; rgbaSha256: string; provenance: TexturePngProvenance }
+  interface PreparedChoice { local: LocalPack; png: PngChoice | null }
   const status = el("p", "pack-status", message); status.setAttribute("role", "status");
   const current = el("p", "pack-current", `Current: ${localPack?.pack.name ?? "Original textures"}`);
   const coverage = el("p", "pack-coverage");
@@ -131,12 +135,22 @@ function showResourcePacks(message = ""): void {
   const previews = el("div", "pack-previews");
   const details = el("details", "pack-details");
   const input = el("input"); input.type = "file"; input.accept = ".json,application/json"; input.hidden = true; input.setAttribute("aria-label", "Texture pack file");
-  const use = button("Use pack", () => { if (candidate) void commit(candidate); }, "mc-button primary"); use.hidden = true;
-  const select = button("Import texture pack", () => input.click());
-  const reset = button("Use original textures", () => { void commit(null); });
+  const use = button("Use pack", () => { const choice = session.candidate?.value; if (choice) void commit(choice); }, "mc-button primary"); use.hidden = true;
+  const pngControls = el("fieldset", "pack-png-controls");
+  pngControls.append(el("legend", "", "Import one PNG texture"));
+  const keyLabel = el("label", "", "Texture key"), keySelect = el("select"); keySelect.setAttribute("aria-label", "PNG texture key");
+  for (const key of textureKeys) { const option = el("option", "", key); option.value = key; keySelect.append(option); }
+  const nameLabel = el("label", "", "Pack name"), pngName = el("input"); pngName.type = "text"; pngName.value = "Local PNG texture"; pngName.setAttribute("aria-label", "PNG pack name");
+  keyLabel.append(keySelect); nameLabel.append(pngName);
+  const pngInput = el("input"); pngInput.type = "file"; pngInput.accept = ".png,image/png"; pngInput.hidden = true; pngInput.setAttribute("aria-label", "PNG texture file");
+  const selectPng = button("Choose PNG texture", () => { invalidate(); pngInput.click(); });
+  pngControls.append(keyLabel, nameLabel, selectPng, pngInput, el("p", "hint", "Select the exact texture key. Filenames are not mapped automatically. PNG: square 16 or 32 pixel RGBA8; compressed image data up to 8192 bytes."));
+  const selectedPreview = el("div", "pack-selected-preview"); selectedPreview.hidden = true;
+  const select = button("Import texture pack", () => { invalidate(); input.click(); });
+  const reset = button("Use original textures", () => { invalidate(); void commit(null); });
   const back = button("Back", showTitle);
   const hint = el("p", "hint", "Choose a compatible application texture pack (.json). Standard Minecraft packs are not supported here.");
-  const s = screen("resource-packs-screen", el("h2", "", "Resource Packs"), current, coverage, previewLabel, previews, details, select, input, use, reset, back, hint, status);
+  const s = screen("resource-packs-screen", el("h2", "", "Resource Packs"), current, coverage, previewLabel, previews, details, select, input, pngControls, selectedPreview, use, reset, back, hint, status);
   app.replaceChildren(s);
   const visible = () => s.isConnected && generation === resourceGeneration && game === null;
   const feedback = (text: string, error = false) => {
@@ -157,40 +171,78 @@ function showResourcePacks(message = ""): void {
       details.append(el("p", "", `Images supplied: ${choice.pack.tiles.size}. Textures replaced directly: ${report.directAppliedKeys.length}. Station faces using the shared image: ${report.inheritedAppliedKeys.length}. ${report.source16Count} effective tiles at 16×16; ${report.source32Count} at 32×32. ${report.expanded16To32Count} tiles expanded by 2×.`), el("p", "pack-hash", `SHA-256: ${choice.pack.contentSha256}`));
     } else details.append(el("p", "", "Original generated artwork."));
   };
-  const busy = (value: boolean) => { resourceBusy = value; for (const control of s.querySelectorAll<HTMLButtonElement | HTMLInputElement>("button,input")) control.disabled = value; };
-  async function commit(choice: LocalPack | null): Promise<void> {
-    if (!visible() || resourceBusy) return;
-    busy(true); feedback("Saving texture choice…");
-    try {
-      await writeLocalTexturePack(choice?.bytes ?? null);
-    } catch {
-      busy(false); feedback("The texture choice could not be saved. Your current textures and world are unchanged. Try again.", true);
-      return;
+  const busy = (value: boolean) => { resourceBusy = value; for (const control of s.querySelectorAll<HTMLButtonElement | HTMLInputElement | HTMLSelectElement>("button,input,select")) control.disabled = value; };
+  const session = new TextureImportSession<PreparedChoice>(textureImports, visible, {
+    clear: () => {
+      use.hidden = true; selectedPreview.hidden = true; selectedPreview.replaceChildren();
+      previewLabel.textContent = "Preview"; renderPreview(localPack);
+    },
+    candidate: choice => showCandidate(choice.value),
+    failed: (error, phase) => {
+      if (phase === 'persist') feedback("The texture choice could not be saved. Your current textures and world are unchanged. Try again.", true);
+      else failed(error);
+    },
+    busy,
+  });
+  const invalidate = () => session.invalidate();
+  disposeImport = invalidate;
+  keySelect.addEventListener("change", () => { if (!resourceBusy) invalidate(); });
+  pngName.addEventListener("input", () => { if (!resourceBusy) invalidate(); });
+  const showCandidate = (choice: PreparedChoice) => {
+    const { local: prepared, png } = choice;
+    previewLabel.textContent = `Preview: ${prepared.pack.name}`; renderPreview(prepared); use.hidden = false;
+    if (png) {
+      const tile = prepared.atlas.sourceTile(png.key), image = el("img");
+      // Display encoding only. Import pixels/hashes never come from Canvas or this image.
+      const bytes = encodeRgbaPng(tile.width, tile.height, tile.rgba);
+      image.src = `data:image/png;base64,${btoa(String.fromCharCode(...bytes))}`; image.alt = `Selected texture ${png.key}`;
+      const provenance = el("details", "pack-details");
+      provenance.append(el("summary", "", "PNG source details"), el("p", "pack-hash", `PNG SHA-256: ${png.pngSha256}\nRGBA SHA-256: ${png.rgbaSha256}\nConverted JSON SHA-256: ${prepared.pack.contentSha256}`), el("p", "pack-hash", `Raw color metadata (not converted): ${JSON.stringify(png.provenance.colorMetadata)}. Chunk provenance: ${JSON.stringify(png.provenance.chunks)}`));
+      selectedPreview.replaceChildren(el("h3", "", `Selected texture: ${png.key}`), image, el("p", "", `${png.name} · ${tile.width}×${tile.height}`), provenance); selectedPreview.hidden = false;
     }
-    // Persistence is complete. A later rendering error must not claim this committed choice failed.
-    localPack = choice; atlas = choice?.atlas ?? originalAtlas; packNotice = "";
-    busy(false); showResourcePacks(choice ? `Using ${choice.pack.name}.` : "Using original textures.");
+    feedback("Ready to use. Your current textures change only when you choose Use pack.");
+  };
+  async function commit(choice: PreparedChoice | null): Promise<void> {
+    const applied = await session.commit(choice, async captured => {
+      feedback("Saving texture choice…"); await writeLocalTexturePack(captured?.local.bytes ?? null);
+    });
+    if (!applied) return;
+    // Only the exact session-captured choice is applied after persistence succeeds.
+    localPack = choice?.local ?? null; atlas = localPack?.atlas ?? originalAtlas; packNotice = "";
+    showResourcePacks(localPack ? `Using ${localPack.pack.name}.` : "Using original textures.");
   }
+  const failed = (error: unknown) => {
+    use.hidden = true; selectedPreview.hidden = true; selectedPreview.replaceChildren(); renderPreview(localPack); previewLabel.textContent = "Preview";
+    feedback(`This pack could not be opened. Your current textures are unchanged. ${error instanceof Error ? error.message : "Choose another compatible pack."}`, true);
+  };
   input.addEventListener("change", () => {
     const file = input.files?.[0]; input.value = "";
-    if (!file || !visible()) return;
-    candidate = null; use.hidden = true; feedback("Opening texture pack…");
-    const attempt = ++readAttempt;
-    void (async () => {
-      try {
-        if (file.size > MAX_PACK_BYTES) throw new Error("Choose a texture pack of 8 MiB or smaller.");
-        const prepared = await prepareLocalPack(new Uint8Array(await file.arrayBuffer()));
-        if (!visible() || attempt !== readAttempt) return;
-        candidate = prepared; previewLabel.textContent = `Preview: ${prepared.pack.name}`; renderPreview(prepared); use.hidden = false;
-        feedback("Ready to use. Your current textures change only when you choose Use pack.");
-      } catch (error) {
-        if (!visible() || attempt !== readAttempt) return;
-        renderPreview(localPack); previewLabel.textContent = "Preview";
-        feedback(`This pack could not be opened. Your current textures are unchanged. ${error instanceof Error ? error.message : "Choose another compatible pack."}`, true);
-      }
-    })();
+    if (!visible() || resourceBusy) return;
+    if (!file) { invalidate(); return; } feedback("Opening texture pack…");
+    void session.import({ kind: 'json', file }, async (captured, signal) => {
+      if (captured.file.size > MAX_PACK_BYTES) throw Error("Choose a texture pack of 8 MiB or smaller.");
+      const bytes = new Uint8Array(await captured.file.arrayBuffer());
+      if (signal.aborted) return;
+      return { local: await prepareLocalPack(bytes), png: null };
+    });
   });
-  let readAttempt = 0;
+  pngInput.addEventListener("change", () => {
+    const file = pngInput.files?.[0]; pngInput.value = "";
+    if (!visible() || resourceBusy) return;
+    if (!file) { invalidate(); return; }
+    const key = keySelect.value, name = pngName.value.trim();
+    if (!textureKeys.includes(key) || !name || [...name].length > 80) { invalidate(); failed(Error("Choose an existing key and a name of 1 to 80 characters.")); return; }
+    feedback("Opening PNG texture…");
+    void session.import({ kind: 'png', file, key, name }, async (captured, signal) => {
+      if (captured.file.size > MAX_TEXTURE_PNG_BYTES) throw Error("Choose a PNG of 8 MiB or smaller.");
+      const bytes = new Uint8Array(await captured.file.arrayBuffer()); if (signal.aborted) return;
+      // These fields are captured strings; controls are never reread after an asynchronous step.
+      if (captured.key === undefined || captured.name === undefined) throw Error('PNG selection is incomplete.');
+      const converted = await preparePngTexturePack(bytes, captured.key, captured.name, textureKeys, signal);
+      if (signal.aborted) return;
+      return { local: { pack: converted.pack, bytes: converted.bytes, atlas: buildAtlas(textureKeys, converted.pack.tiles) }, png: { key: captured.key, name: captured.name, pngSha256: converted.provenance.pngSha256, rgbaSha256: converted.provenance.rgbaSha256, provenance: converted.provenance } };
+    });
+  });
   renderPreview(localPack);
   if (message) feedback(message);
 }
@@ -425,7 +477,7 @@ function showDeath(): void {
 // Test / automation hook: lets end-to-end tests observe and drive the game deterministically.
 declare global {
   interface Window {
-    __craft: { readonly game: Game | null; readonly atlas: TextureAtlas; readonly texturePack: { name: string; contentSha256: string; applied: number; fallback: number } | null; startGame: typeof startGame; blockId: typeof blockId; blockName: (id: number) => string; stackId: typeof stackId; touch: boolean };
+    __craft: { readonly game: Game | null; readonly atlas: TextureAtlas; readonly textureImportDiagnostics: ReturnType<typeof textureInflateDiagnostics>[]; readonly texturePack: { name: string; contentSha256: string; applied: number; fallback: number } | null; startGame: typeof startGame; blockId: typeof blockId; blockName: (id: number) => string; stackId: typeof stackId; touch: boolean };
   }
 }
 window.__craft = {
@@ -433,6 +485,7 @@ window.__craft = {
     return game;
   },
   get atlas() { return atlas; },
+  get textureImportDiagnostics() { return textureImports.recentDiagnostics.map(textureInflateDiagnostics); },
   get texturePack() { return localPack ? { name: localPack.pack.name, contentSha256: localPack.pack.contentSha256, applied: localPack.atlas.report.appliedKeys.length, fallback: localPack.atlas.report.fallbackKeys.length } : null; },
   startGame,
   blockId,

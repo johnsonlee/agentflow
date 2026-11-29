@@ -721,3 +721,15 @@ body.touch .chat-log { top: max(8px, env(safe-area-inset-top)); bottom: auto; ma
 .book-read-aloud .chat-read-aloud-status { color:inherit; }
 .book-read-aloud button, .book-read-aloud select { min-width:44px; min-height:44px; font:inherit; font-size:16px; }
 .book-read-aloud :focus-visible { outline:3px solid #8c5500; outline-offset:-3px; }
+
+/* Local PNG import retains the title-screen theme and reflows for touch/keyboard. */
+.pack-png-controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin: 12px 0; padding: 12px; min-width: 0; }
+.pack-png-controls label { display: grid; gap: 6px; min-width: 0; font-size: 16px; }
+.pack-png-controls input, .pack-png-controls select, .pack-png-controls button { min-width: 0; max-width: 100%; width: 100%; min-height: 44px; font-size: 16px; box-sizing: border-box; }
+.pack-png-controls legend, .pack-selected-preview { overflow-wrap: anywhere; }
+.pack-selected-preview { font-size: 16px; }
+.pack-selected-preview img { width: 96px; height: 96px; image-rendering: pixelated; }
+.pack-selected-preview[hidden] { display: none; }
+@media (min-width: 700px) and (min-height: 501px) { .pack-png-controls { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .pack-png-controls > button, .pack-png-controls > p { grid-column: 1 / -1; } }
+
+.pack-selected-preview summary { min-height: 44px; display: flex; align-items: center; font-size: 16px; }

@@ -15,3 +15,7 @@ export * from "./atlas/checksum";
 export * from './atlas/export-source';
 
 export {encodeRgbaPng, pngCrc32} from './encoding/rgba-png';
+
+export * from './resource-packs/png-texture';
+
+export { TextureInflateError, textureInflateDiagnostics } from './resource-packs/native-inflate-session';
