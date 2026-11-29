@@ -583,6 +583,7 @@ body.touch .chat-log { top: max(8px, env(safe-area-inset-top)); bottom: auto; ma
 }
 @media (max-height: 500px) {
   .cb-import-source { min-height: 140px; height: 140px; }
+  .cb-import-actions { position: static; z-index: auto; }
 }
 .code-panel.cb-import-mode { touch-action: pan-y; overscroll-behavior: contain; }
 .cb-import input, .cb-import textarea { user-select: text; -webkit-user-select: text; }
