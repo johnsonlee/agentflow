@@ -1,3 +1,4 @@
+import { inspectTextureZlibStructure } from './deflate-preflight';
 import { settleTextureInflate } from './native-inflate-session';
 import { pngCrc32 } from '../encoding/rgba-png';
 import { sha256Hex } from '../atlas/checksum';
@@ -28,14 +29,16 @@ function adler(bytes: Uint8Array): number {
  * Do not replace this with blob()/arrayBuffer() or an accumulating output array. */
 export async function inflateTextureZlib(input: Uint8Array, expected: number, signal?: AbortSignal): Promise<Uint8Array<ArrayBuffer>> {
   abort(signal);
-  need(input.length >= 6 && input.length <= MAX_TEXTURE_IDAT_BYTES && Number.isInteger(expected) && expected > 0 && expected <= 4128, 'Unsupported bounded texture zlib size.');
-  need((input[0] & 15) === 8 && (input[0] >>> 4) <= 7 && ((input[0] * 256 + input[1]) % 31) === 0 && !(input[1] & 32), 'Invalid texture zlib header or unsupported dictionary.');
+  need(input instanceof Uint8Array && input.length >= 6 && input.length <= MAX_TEXTURE_IDAT_BYTES && Number.isInteger(expected) && expected > 0 && expected <= 4128, 'Unsupported bounded texture zlib size.');
+  const captured = Uint8Array.from(input);
+  need((captured[0] & 15) === 8 && (captured[0] >>> 4) <= 7 && ((captured[0] * 256 + captured[1]) % 31) === 0 && !(captured[1] & 32), 'Invalid texture zlib header or unsupported dictionary.');
+  inspectTextureZlibStructure(captured, expected);
   if (typeof DecompressionStream !== 'function') throw Error('This browser cannot import PNG textures. JSON texture packs remain available.');
   let stream: DecompressionStream;
   try { stream = new DecompressionStream('deflate'); }
   catch { throw Error('This browser cannot import PNG textures. JSON texture packs remain available.'); }
-  const output = await settleTextureInflate(stream.readable.getReader(), stream.writable.getWriter(), Uint8Array.from(input), expected, signal);
-  abort(signal); need(adler(output) === u32(input, input.length - 4), 'Texture PNG Adler32 mismatch.');
+  const output = await settleTextureInflate(stream.readable.getReader(), stream.writable.getWriter(), captured, expected, signal);
+  abort(signal); need(adler(output) === u32(captured, captured.length - 4), 'Texture PNG Adler32 mismatch.');
   return output;
 }
 

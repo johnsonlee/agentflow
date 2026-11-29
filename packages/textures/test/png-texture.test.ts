@@ -30,12 +30,14 @@ it('preserves all RGBA bytes including hidden RGB and256 alpha values for both s
     const result = await pending; expect(result.tile).toEqual({ width: size, height: size, rgba: new Uint8ClampedArray(pixels) }); expect(result.provenance.pngSha256).not.toBe(result.provenance.rgbaSha256); expect(before[0]).toBe(137);
   }
 });
-it('strictly rejects every truncated small zlib stream, bad Adler, dictionary, trailing bytes and appended streams', async () => {
+it('strictly rejects every truncated small zlib stream', async () => {
   const source = new Uint8Array(1040), z = Uint8Array.from(deflateSync(source));
   for (let end = 0; end < z.length; end++) await expect(inflateTextureZlib(z.slice(0, end), source.length)).rejects.toThrow();
-  const badAdler = z.slice(); badAdler[badAdler.length - 1] ^= 1;
-  const dictionary = Uint8Array.from(deflateSync(source, { dictionary: Uint8Array.of(1, 2, 3) }));
-  for (const bad of [badAdler, dictionary, concat(z, Uint8Array.of(0)), concat(z, Uint8Array.of(255)), concat(z, z), concat(z, deflateSync(new Uint8Array()))]) await expect(inflateTextureZlib(bad, source.length)).rejects.toThrow();
+});
+it.each(['bad-Adler', 'dictionary', 'trailing-zero', 'trailing-255', 'concatenated-nonempty', 'concatenated-empty'] as const)('strictly rejects named zlib case %s', async name => {
+  const source = new Uint8Array(1040), z = Uint8Array.from(deflateSync(source)), badAdler = z.slice(); badAdler[badAdler.length - 1] ^= 1;
+  const vectors = { 'bad-Adler': badAdler, dictionary: Uint8Array.from(deflateSync(source, { dictionary: Uint8Array.of(1, 2, 3) })), 'trailing-zero': concat(z, Uint8Array.of(0)), 'trailing-255': concat(z, Uint8Array.of(255)), 'concatenated-nonempty': concat(z, z), 'concatenated-empty': concat(z, deflateSync(new Uint8Array())) };
+  await expect(inflateTextureZlib(vectors[name], source.length)).rejects.toThrow();
 });
 it('refuses exact-size overflow/underflow and unsupported compressed8193 before native construction', async () => {
   await expect(inflateTextureZlib(deflateSync(new Uint8Array(1041)), 1040)).rejects.toThrow();
