@@ -706,3 +706,9 @@ body.touch .chat-log { top: max(8px, env(safe-area-inset-top)); bottom: auto; ma
 .model-export-heading { display:flex; flex-wrap:wrap; align-items:center; gap:8px; position:sticky; top:-18px; padding:10px 0; background:#c6c6c6; z-index:1; }
 .model-export-heading h2 { flex:1 1 150px; margin:0; text-align:left; }
 .model-export-heading button { min-height:44px; }
+
+/* Explicit local read-aloud controls stay in the finite chat scroll surface. */
+.chat-read-aloud { display:flex; flex:0 0 auto; flex-wrap:wrap; gap:6px; align-items:center; min-width:0; padding:4px 6px; background:rgba(0,0,0,.9); color:white; }
+.chat-read-aloud label { display:flex; flex-wrap:wrap; gap:4px; align-items:center; min-width:0; }
+.chat-read-aloud select { max-width:100%; min-width:0; }
+.chat-read-aloud-status { flex:1 1 100%; margin:0; overflow-wrap:anywhere; font-size:16px; }

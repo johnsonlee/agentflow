@@ -1,3 +1,6 @@
+import {ChatReadAloud} from './chat-read-aloud';
+import {browserChatSpeech} from './browser-chat-speech';
+import type {ChatSpeechPort} from './chat-speech';
 import {RecentChat,type RecentChatSource,type RecentChatSnapshot} from './recent-chat';
 import {CHAT_TEXT_SIZES, isChatTextSize, readChatTextSize, writeChatTextSize, type ChatStorage, type ChatTextSize} from './chat-text-size';
 
@@ -23,10 +26,12 @@ export class ChatInput {
   private readonly listeners: Array<() => void> = [];
   private disposed = false;
   private textSize: ChatTextSize;
+  private readonly readAloud:ChatReadAloud;
 
   constructor(container: HTMLElement, onSubmit: (text: string) => void, private readonly onClose: () => void,
     private readonly storage: ChatStorage = () => localStorage, recent?:RecentChatSource,
-    private readonly onTranscriptVisible:(open:boolean)=>void=()=>{}) {
+    private readonly onTranscriptVisible:(open:boolean)=>void=()=>{},
+    speech:ChatSpeechPort|null=browserChatSpeech()) {
     this.ownedRecent=recent?null:new RecentChat();
     this.recent=recent??this.ownedRecent!;
     this.root.className = 'chat-input';
@@ -121,7 +126,7 @@ export class ChatInput {
       if ((event as KeyboardEvent).key === 'Escape' && !this.disposed && this.open) {
         event.preventDefault();
         if (!this.settings.hidden) this.closeSettings();
-        else if(document.activeElement!==this.input)this.restoreDraftFocus();
+        else if(document.activeElement!==this.input){this.readAloud.stop();this.restoreDraftFocus();}
         else this.hide();
       }
     });
@@ -129,7 +134,7 @@ export class ChatInput {
       this.listen(this.root, type, event => event.stopPropagation());
     }
     this.listen(this.readButton,'click',()=>{if(this.disposed||!this.open)return;this.captureSelection();this.settings.hidden=true;this.settingsButton.setAttribute('aria-expanded','false');this.reader.focus();this.updateLatest();});
-    this.listen(back,'click',()=>{if(!this.disposed&&this.open)this.restoreDraftFocus();});
+    this.listen(back,'click',()=>{if(!this.disposed&&this.open){this.readAloud.stop();this.restoreDraftFocus();}});
     this.listen(this.latestButton,'click',()=>{if(this.disposed||!this.open||this.latestButton.disabled)return;this.reader.scrollTop=this.reader.scrollHeight;this.readerStatus.textContent='';this.updateLatest();});
     this.listen(this.reader,'scroll',()=>{if(this.open)this.updateLatest();});
     // Native Tab/pointer focus leaves the input without clicking Read/settings.
@@ -143,6 +148,7 @@ export class ChatInput {
     this.readerResize?.observe(this.reader);
     this.messages=this.recent.snapshot();
     this.stopRecent=this.recent.subscribe(messages=>{if(this.disposed)return;this.messages=messages;if(this.open)this.renderMessages(false);});
+    this.readAloud=new ChatReadAloud(this.root,()=>this.open,()=>this.messages,this.reader,this.storage,speech);
     container.appendChild(this.root);
   }
 
@@ -192,6 +198,7 @@ export class ChatInput {
   get open(): boolean { return !this.disposed && !this.root.hidden; }
   show(prefix = ''): void {
     if (this.disposed) return;
+    this.readAloud.refresh();
     this.settings.hidden = true;
     this.settingsButton.setAttribute('aria-expanded', 'false');
     this.messages=this.recent.snapshot();
@@ -206,6 +213,7 @@ export class ChatInput {
   }
   hide(): void {
     if (this.disposed) return;
+    this.readAloud.stop();
     this.settings.hidden = true;
     this.settingsButton.setAttribute('aria-expanded', 'false');
     this.root.hidden = true;
@@ -217,6 +225,7 @@ export class ChatInput {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.readAloud.dispose();
     this.stopRecent();this.ownedRecent?.dispose();this.readerResize?.disconnect();
     this.onTranscriptVisible(false);
     this.rendered.clear();this.messages=[];
